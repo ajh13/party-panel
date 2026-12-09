@@ -74,7 +74,7 @@ public class TotalPanelSlot extends JPanel
 		}
 	}
 
-	TotalPanelSlot(final int totalLevel, final SpriteManager spriteManager)
+	TotalPanelSlot(final SpriteManager spriteManager)
 	{
 		super();
 		setOpaque(false);
@@ -108,10 +108,6 @@ public class TotalPanelSlot extends JPanel
 		textLabel.setAlignmentY(BOTTOM_ALIGNMENT);
 		add(textLabel, c);
 
-		if (totalLevel > 0)
-		{
-			levelLabel.setText(String.valueOf(totalLevel));
-		}
 		levelLabel.setFont(FontManager.getRunescapeSmallFont());
 		levelLabel.setForeground(Color.YELLOW);
 		levelLabel.setAlignmentY(BOTTOM_ALIGNMENT);

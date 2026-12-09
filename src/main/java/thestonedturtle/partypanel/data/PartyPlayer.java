@@ -177,7 +177,22 @@ public class PartyPlayer
 		{
 			stats = new Stats();
 		}
-		stats.handleMemberUpdate(member, full ? null : delta);
+		if (full || delta.getStatBase() != null)
+		{
+			stats.updateBaseLevels(member);
+		}
+		if (full || delta.getStatBoost() != null)
+		{
+			stats.updateBoostedLevels(member);
+		}
+		if (full || delta.getSpecEnergy() != null)
+		{
+			stats.setSpecialPercent(member.getSpecEnergy());
+		}
+		if (full || delta.getRunEnergy() != null)
+		{
+			stats.setRunEnergy(member.getRunEnergy());
+		}
 
 		if ((full || delta.getRunePouch() != null) && member.getRunepouch() != null)
 		{

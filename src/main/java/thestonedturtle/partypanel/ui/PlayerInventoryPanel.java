@@ -40,30 +40,26 @@ import java.util.stream.Collectors;
 
 public class PlayerInventoryPanel extends JPanel
 {
-	private static final Dimension INVI_SLOT_SIZE = new Dimension(50, 42);
+	private static final Dimension SLOT_SIZE = new Dimension(50, 42);
 	private static final Dimension PANEL_SIZE = new Dimension(PluginPanel.PANEL_WIDTH - 14, 296);
-	private static final Color INVI_BACKGROUND = new Color(62, 53, 41);
+	private static final Color BACKGROUND = new Color(62, 53, 41);
 
 	private final ItemManager itemManager;
 	private final JLabel[] slots = new JLabel[28];
 
 	public PlayerInventoryPanel(final GameItem[] items, final GameItem[] runePouchContents, final ItemManager itemManager)
 	{
-		super();
-
+		super(new DynamicGridLayout(7, 4, 2, 2));
 		this.itemManager = itemManager;
 
-		setLayout(new DynamicGridLayout(7, 4, 2, 2));
-		setBackground(INVI_BACKGROUND);
+		setBackground(BACKGROUND);
 		setPreferredSize(PANEL_SIZE);
 
 		for (int i = 0; i < slots.length; i++)
 		{
-			final JLabel label = new JLabel();
-			label.setMinimumSize(INVI_SLOT_SIZE);
-			label.setPreferredSize(INVI_SLOT_SIZE);
-			label.setVerticalAlignment(JLabel.CENTER);
-			label.setHorizontalAlignment(JLabel.CENTER);
+			final JLabel label = new JLabel("", JLabel.CENTER);
+			label.setMinimumSize(SLOT_SIZE);
+			label.setPreferredSize(SLOT_SIZE);
 			add(label);
 			slots[i] = label;
 		}
@@ -89,7 +85,7 @@ public class PlayerInventoryPanel extends JPanel
 		}
 	}
 
-	public String getRunePouchHoverText(final GameItem runePouch, final GameItem[] contents)
+	private static String getRunePouchHoverText(final GameItem runePouch, final GameItem[] contents)
 	{
 		final String contentNames = Arrays.stream(contents)
 				.filter(Objects::nonNull)
@@ -101,10 +97,6 @@ public class PlayerInventoryPanel extends JPanel
 			return runePouch.getDisplayName();
 		}
 
-		return "<html>"
-				+ runePouch.getDisplayName()
-				+ "<br><br>"
-				+ contentNames
-				+ "</html>";
+		return "<html>" + runePouch.getDisplayName() + "<br><br>" + contentNames + "</html>";
 	}
 }

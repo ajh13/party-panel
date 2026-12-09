@@ -28,7 +28,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import net.runelite.api.Prayer;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.party.messages.PartyMemberMessage;
 import thestonedturtle.partypanel.data.PartyPlayer;
 
@@ -58,7 +57,7 @@ public class PartyBatchedChange extends PartyMemberMessage
 		m = (m == null || m.isEmpty()) ? null : m;
 	}
 
-	public void process(PartyPlayer player, ItemManager itemManager)
+	public void process(PartyPlayer player)
 	{
 		// A lot of this data is now handled by the PartyDataService
 		if (m != null)

@@ -53,7 +53,6 @@ import thestonedturtle.partypanel.ui.PlayerPanel;
 class PartyPanel extends PluginPanel
 {
 	private final PartyPanelPlugin plugin;
-	@Getter
 	private final HashMap<Long, PlayerPanel> playerPanelMap = new HashMap<>();
 	private final JPanel basePanel = new JPanel();
 	private final JPanel passphrasePanel = new JPanel();
@@ -168,27 +167,28 @@ class PartyPanel extends PluginPanel
 		return panel;
 	}
 
-	void removePartyPlayer(final PartyPlayer player)
+	void removePartyPlayer(long memberId)
 	{
-		if (player != null)
+		final PlayerPanel panel = playerPanelMap.remove(memberId);
+		if (panel != null)
 		{
-			final PlayerPanel p = playerPanelMap.remove(player.getMember().getMemberId());
-			if (p != null)
-			{
-				basePanel.remove(p);
-				renderSidebar();
-			}
+			basePanel.remove(panel);
+			renderSidebar();
+		}
+	}
+
+	void updateAvatar(long memberId)
+	{
+		final PlayerPanel panel = playerPanelMap.get(memberId);
+		if (panel != null)
+		{
+			panel.getBanner().updateAvatar();
 		}
 	}
 
 	void updatePartyMembersExpand(boolean expand)
 	{
-		for (PlayerPanel panel : playerPanelMap.values())
-		{
-			panel.setShowInfo(expand);
-			panel.getBanner().setExpandIcon(expand);
-			panel.updatePanel();
-		}
+		playerPanelMap.values().forEach(panel -> panel.setExpanded(expand));
 	}
 
 	public void updatePartyControls()

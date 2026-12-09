@@ -88,17 +88,19 @@ public class PrayerSlot extends JLabel
 		refreshIcon();
 	}
 
-	public void updatePrayerData(final PrayerData updatedData)
+	// Returns whether the slot's visibility changed.
+	boolean updatePrayerData(final PrayerData updatedData)
 	{
-		if (!data.getPrayer().equals(updatedData.getPrayer()))
+		if (data.equals(updatedData))
 		{
-			return;
+			return false;
 		}
 
-		// Keep a copy since this object is updated elsewhere. We want to be able to compare updated state to render state
-		// So the copy will ensure we can check for changes
+		final boolean unlockChanged = data.isUnlocked() != updatedData.isUnlocked();
+		// The model mutates its copy in place.
 		data = updatedData.copy();
 		refreshIcon();
+		return unlockChanged;
 	}
 
 	private void refreshIcon()

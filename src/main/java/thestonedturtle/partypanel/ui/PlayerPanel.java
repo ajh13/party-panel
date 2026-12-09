@@ -24,297 +24,202 @@
  */
 package thestonedturtle.partypanel.ui;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import javax.swing.ImageIcon;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.border.Border;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.MatteBorder;
 import lombok.Getter;
-import lombok.Setter;
-import net.runelite.api.Prayer;
-import net.runelite.api.Skill;
-import net.runelite.api.gameval.SpriteID;
+import net.runelite.api.gameval.SpriteID.SideiconsInterface;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.party.messages.PartyData;
 import net.runelite.client.ui.ColorScheme;
-import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.components.materialtabs.MaterialTab;
 import net.runelite.client.ui.components.materialtabs.MaterialTabGroup;
 import net.runelite.client.util.ImageUtil;
 import thestonedturtle.partypanel.PartyPanelConfig;
 import thestonedturtle.partypanel.data.PartyPlayer;
-import thestonedturtle.partypanel.data.PrayerData;
 import thestonedturtle.partypanel.data.events.PartyBatchedChange;
 import thestonedturtle.partypanel.ui.equipment.PlayerEquipmentPanel;
 import thestonedturtle.partypanel.ui.prayer.PlayerPrayerPanel;
-import thestonedturtle.partypanel.ui.prayer.PrayerSlot;
 import thestonedturtle.partypanel.ui.skills.PlayerSkillsPanel;
 
-import javax.swing.ImageIcon;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import javax.swing.border.CompoundBorder;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.MatteBorder;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.image.BufferedImage;
-import java.util.Map;
-
-@Getter
 public class PlayerPanel extends JPanel
 {
-	private static final Dimension IMAGE_SIZE = new Dimension(24, 24);
-	private static final Color BACKGROUND_COLOR = ColorScheme.DARK_GRAY_COLOR;
-	private static final Color BACKGROUND_HOVER_COLOR = ColorScheme.DARKER_GRAY_COLOR;
+	private static final int TAB_ICON_SIZE = 24;
+	private static final ImageIcon EMPTY_TAB_ICON = new ImageIcon(new BufferedImage(TAB_ICON_SIZE, TAB_ICON_SIZE, BufferedImage.TYPE_INT_ARGB));
+	private static final Border COLLAPSED_BORDER = new MatteBorder(2, 2, 2, 2, new Color(87, 80, 64));
+	private static final Border EXPANDED_BORDER = new CompoundBorder(COLLAPSED_BORDER, new EmptyBorder(0, 0, 5, 0));
 
 	private final PartyPlayer player;
+	private final PartyPanelConfig config;
 	private final SpriteManager spriteManager;
-
+	@Getter
 	private final PlayerBanner banner;
 	private final PlayerInventoryPanel inventoryPanel;
 	private final PlayerEquipmentPanel equipmentPanel;
 	private final PlayerSkillsPanel skillsPanel;
 	private final PlayerPrayerPanel prayersPanel;
 
-	private final PartyPanelConfig config;
+	private final JPanel details = new JPanel(new BorderLayout());
+	private final MaterialTabGroup tabs;
+	private final MaterialTab inventoryTab;
+	private final MaterialTab equipmentTab;
+	private final MaterialTab prayerTab;
+	private final MaterialTab skillsTab;
 
-	@Setter
-	private boolean showInfo;
-	private int selectedTab = -1;
-
-	public PlayerPanel(final PartyPlayer selectedPlayer, final PartyPanelConfig config,
+	public PlayerPanel(final PartyPlayer player, final PartyPanelConfig config,
 		final SpriteManager spriteManager, final ItemManager itemManager)
 	{
-		this.player = selectedPlayer;
+		super(new BorderLayout());
+		this.player = player;
 		this.config = config;
 		this.spriteManager = spriteManager;
-		this.showInfo = config.autoExpandMembers();
-		this.banner = new PlayerBanner(selectedPlayer, showInfo, config.displayPlayerWorlds(), spriteManager);
-		this.inventoryPanel = new PlayerInventoryPanel(selectedPlayer.getInventory(), selectedPlayer.getRunesInPouch(), itemManager);
-		this.equipmentPanel = new PlayerEquipmentPanel(selectedPlayer, spriteManager, itemManager);
-		this.skillsPanel = new PlayerSkillsPanel(selectedPlayer, config.displayVirtualLevels(), spriteManager);
-		this.prayersPanel = new PlayerPrayerPanel(selectedPlayer, spriteManager);
+		banner = new PlayerBanner(player, config.autoExpandMembers(), config.displayPlayerWorlds(), spriteManager);
+		inventoryPanel = new PlayerInventoryPanel(player.getInventory(), player.getRunesInPouch(), itemManager);
+		equipmentPanel = new PlayerEquipmentPanel(player, spriteManager, itemManager);
+		skillsPanel = new PlayerSkillsPanel(player, config.displayVirtualLevels(), spriteManager);
+		prayersPanel = new PlayerPrayerPanel(player, spriteManager);
 
-		// Non-optimal way to attach a mouse listener to
-		// the entire panel, but easy to implement
-		JPanel statsPanel = this.banner.getStatsPanel();
-		Component[] list = new Component[statsPanel.getComponentCount() + 1];
-		System.arraycopy(statsPanel.getComponents(), 0, list, 0, list.length - 1);
-		list[list.length - 1] = banner;
+		final JPanel view = new JPanel();
+		view.setBorder(new EmptyBorder(5, 5, 0, 5));
+		tabs = new MaterialTabGroup(view);
+		tabs.setBorder(new EmptyBorder(10, 0, 4, 0));
+		inventoryTab = addTab(SideiconsInterface.INVENTORY, "Inventory", inventoryPanel, this::refreshInventory);
+		equipmentTab = addTab(SideiconsInterface.EQUIPMENT, "Equipment", equipmentPanel, equipmentPanel::refresh);
+		prayerTab = addTab(SideiconsInterface.PRAYER, "Prayers", prayersPanel, prayersPanel::refresh);
+		skillsTab = addTab(SideiconsInterface.STATS, "Skills", skillsPanel, this::updateDisplayVirtualLevels);
 
-		for (Component comp : list)
+		details.add(tabs, BorderLayout.NORTH);
+		details.add(view, BorderLayout.CENTER);
+		add(banner, BorderLayout.NORTH);
+		add(details, BorderLayout.CENTER);
+		setExpanded(config.autoExpandMembers());
+		installBannerListener();
+	}
+
+	private MaterialTab addTab(int spriteId, String tooltip, JPanel panel, Runnable refresh)
+	{
+		final MaterialTab tab = new MaterialTab(EMPTY_TAB_ICON, tabs, panel);
+		tab.setToolTipText(tooltip);
+		tab.setOnSelectEvent(() ->
 		{
-			if (comp instanceof JPanel)
+			refresh.run();
+			return true;
+		});
+		tabs.addTab(tab);
+		spriteManager.getSpriteAsync(spriteId, 0, img -> SwingUtilities.invokeLater(() ->
+			tab.setIcon(new ImageIcon(ImageUtil.resizeImage(img, TAB_ICON_SIZE, TAB_ICON_SIZE)))));
+		return tab;
+	}
+
+	private void installBannerListener()
+	{
+		final JPanel stats = banner.getStatsPanel();
+		final MouseAdapter listener = new MouseAdapter()
+		{
+			@Override
+			public void mousePressed(MouseEvent e)
 			{
-				comp.addMouseListener(new MouseAdapter()
+				if (SwingUtilities.isLeftMouseButton(e))
 				{
-					@Override
-					public void mousePressed(MouseEvent e)
-					{
-						if (e.getButton() == MouseEvent.BUTTON1)
-						{
-							showInfo = !showInfo;
-							banner.setExpandIcon(showInfo);
-							updatePanel();
-						}
-					}
-
-					@Override
-					public void mouseEntered(MouseEvent e)
-					{
-						banner.setBackground(BACKGROUND_HOVER_COLOR);
-						statsPanel.setBackground(BACKGROUND_HOVER_COLOR);
-					}
-
-					@Override
-					public void mouseExited(MouseEvent e)
-					{
-						banner.setBackground(BACKGROUND_COLOR);
-						statsPanel.setBackground(BACKGROUND_COLOR);
-					}
-				});
+					setExpanded(!details.isVisible());
+				}
 			}
+
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				banner.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+				stats.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				banner.setBackground(ColorScheme.DARK_GRAY_COLOR);
+				stats.setBackground(ColorScheme.DARK_GRAY_COLOR);
+			}
+		};
+		banner.addMouseListener(listener);
+		for (Component stat : stats.getComponents())
+		{
+			stat.addMouseListener(listener);
 		}
+	}
 
-		updatePanel();
-
+	public void setExpanded(boolean expanded)
+	{
+		banner.setExpandIcon(expanded);
+		setBorder(expanded ? EXPANDED_BORDER : COLLAPSED_BORDER);
+		details.setVisible(expanded);
+		if (expanded && !tabs.select(inventoryTab))
+		{
+			// Selecting the current tab does not invoke its refresh callback.
+			refreshInventory();
+		}
 		revalidate();
 		repaint();
 	}
 
-	private void addTab(final MaterialTabGroup tabGroup, final int spriteID, final JPanel panel, final String tooltip)
+	private boolean isTabOpen(MaterialTab tab)
 	{
-		spriteManager.getSpriteAsync(spriteID, 0, img ->
-				SwingUtilities.invokeLater(() ->
-				{
-					final MaterialTab tab = new MaterialTab(createImageIcon(img), tabGroup, panel);
-					tab.setToolTipText(tooltip);
-					tabGroup.addTab(tab);
-					tabGroup.revalidate();
-					tabGroup.repaint();
-
-					tab.setOnSelectEvent(() ->
-					{
-						selectedTab = spriteID;
-						refreshTab(spriteID);
-						return true;
-					});
-
-					if (spriteID == SpriteID.SideiconsInterface.INVENTORY)
-					{
-						tabGroup.select(tab);
-					}
-				}));
-	}
-
-	private ImageIcon createImageIcon(BufferedImage image)
-	{
-		return new ImageIcon(ImageUtil.resizeImage(image, IMAGE_SIZE.width, IMAGE_SIZE.height));
+		return details.isVisible() && tab.isSelected();
 	}
 
 	public void update(PartyData change)
 	{
 		banner.refresh();
-		if (change.getInv() != null || change.getRunePouch() != null)
+		if (isTabOpen(inventoryTab) && (change.getInv() != null || change.getRunePouch() != null))
 		{
-			refreshTab(SpriteID.SideiconsInterface.INVENTORY);
+			refreshInventory();
 		}
-		// An inventory change can also make the quiver equipment slot appear or disappear.
-		if (change.getWorn() != null || change.getInv() != null || change.getQuiver() != null)
+		// A quiver may be worn or carried in inventory.
+		if (isTabOpen(equipmentTab) && (change.getInv() != null || change.getWorn() != null || change.getQuiver() != null))
 		{
-			refreshTab(SpriteID.SideiconsInterface.EQUIPMENT);
+			equipmentPanel.refresh();
 		}
 		final boolean levelsChanged = change.getStatBase() != null || change.getStatBoost() != null;
-		if (levelsChanged)
+		if (isTabOpen(skillsTab) && levelsChanged)
 		{
-			refreshTab(SpriteID.SideiconsInterface.STATS);
+			updateDisplayVirtualLevels();
 		}
-		if (levelsChanged || change.getPrayers() != null)
+		if (isTabOpen(prayerTab) && (levelsChanged || change.getPrayers() != null))
 		{
-			refreshTab(SpriteID.SideiconsInterface.PRAYER);
+			prayersPanel.refresh();
 		}
 	}
 
 	public void update(PartyBatchedChange change)
 	{
 		banner.refresh();
-		if (change.getAp() != null || change.getUp() != null)
+		if (isTabOpen(prayerTab) && (change.getAp() != null || change.getUp() != null))
 		{
-			refreshTab(SpriteID.SideiconsInterface.PRAYER);
+			prayersPanel.refresh();
 		}
 	}
 
-	private void refreshTab(int tab)
+	private void refreshInventory()
 	{
-		if (!showInfo || selectedTab != tab)
-		{
-			return;
-		}
-
-		if (tab == SpriteID.SideiconsInterface.INVENTORY)
-		{
-			inventoryPanel.updateInventory(player.getInventory(), player.getRunesInPouch());
-		}
-
-		if (tab == SpriteID.SideiconsInterface.EQUIPMENT)
-		{
-			equipmentPanel.refresh();
-		}
-
-		if (player.getStats() != null && tab == SpriteID.SideiconsInterface.STATS)
-		{
-			int totalLevel = 0;
-			for (final Skill s : Skill.values())
-			{
-				totalLevel += player.getSkillRealLevel(s, config.displayVirtualLevels());
-
-				updateSkill(s);
-			}
-			skillsPanel.getTotalLevelPanel().updateTotalLevel(totalLevel);
-		}
-
-		if (player.getPrayers() != null && tab == SpriteID.SideiconsInterface.PRAYER)
-		{
-			boolean unlockChanged = false;
-			for (final Map.Entry<Prayer, PrayerSlot> entry : prayersPanel.getSlotMap().entrySet())
-			{
-				PrayerSlot slot = entry.getValue();
-				final PrayerData data = player.getPrayers().getPrayerData().get(entry.getKey());
-				if (data != null)
-				{
-					unlockChanged = unlockChanged || data.isUnlocked() != slot.getData().isUnlocked();
-					entry.getValue().updatePrayerData(data);
-				}
-			}
-
-			if (unlockChanged)
-			{
-				prayersPanel.updateSlots();
-			}
-
-			prayersPanel.updatePrayerRemaining(player.getSkillBoostedLevel(Skill.PRAYER), player.getSkillRealLevel(Skill.PRAYER));
-		}
-	}
-
-	public void updatePanel()
-	{
-		this.removeAll();
-		if (showInfo)
-		{
-			this.setBorder(new CompoundBorder(
-					new MatteBorder(2, 2, 2, 2, new Color(87, 80, 64)),
-					new EmptyBorder(0, 0, 5, 0)
-			));
-		}
-		else
-		{
-			this.setBorder(new MatteBorder(2, 2, 2, 2, new Color(87, 80, 64)));
-		}
-
-		final JPanel view = new JPanel();
-		view.setBorder(new EmptyBorder(5, 5, 0, 5));
-		final MaterialTabGroup tabGroup = new MaterialTabGroup(view);
-		tabGroup.setBorder(new EmptyBorder(10, 0, 4, 0));
-
-		selectedTab = -1;
-		addTab(tabGroup, SpriteID.SideiconsInterface.INVENTORY, inventoryPanel, "Inventory");
-		addTab(tabGroup, SpriteID.SideiconsInterface.EQUIPMENT, equipmentPanel, "Equipment");
-		addTab(tabGroup, SpriteID.SideiconsInterface.PRAYER, prayersPanel, "Prayers");
-		addTab(tabGroup, SpriteID.SideiconsInterface.STATS, skillsPanel, "Skills");
-
-		setLayout(new DynamicGridLayout(0, 1));
-
-		add(banner);
-		if (this.showInfo)
-		{
-			add(tabGroup);
-			add(view);
-		}
-
-		revalidate();
-		repaint();
-	}
-
-	public void updateSkill(Skill s)
-	{
-		skillsPanel.updateSkill(player, s, config.displayVirtualLevels());
+		inventoryPanel.updateInventory(player.getInventory(), player.getRunesInPouch());
 	}
 
 	public void updateDisplayVirtualLevels()
 	{
-		int totalLevel = 0;
-		for (final Skill s : Skill.values())
-		{
-			totalLevel += player.getSkillRealLevel(s, config.displayVirtualLevels());
-
-			updateSkill(s);
-		}
-
-		skillsPanel.getTotalLevelPanel().updateTotalLevel(totalLevel);
+		skillsPanel.refresh(config.displayVirtualLevels());
 	}
 
 	public void updateDisplayPlayerWorlds()
 	{
-		banner.updateWorld(player.getWorld(), config.displayPlayerWorlds());
+		banner.setWorldVisible(config.displayPlayerWorlds());
 	}
 }

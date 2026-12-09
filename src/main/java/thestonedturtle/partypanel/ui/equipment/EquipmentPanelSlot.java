@@ -29,7 +29,7 @@ import java.util.Objects;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
-import lombok.Getter;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
 import thestonedturtle.partypanel.ImgUtil;
@@ -39,32 +39,39 @@ public class EquipmentPanelSlot extends JLabel
 {
 	private static final int IMAGE_SIZE = 48; // Background is squared at 32x32, we want 50% bigger so 48x48
 	private final BufferedImage background;
-	private final ImageIcon placeholder;
-	@Getter
-	private GameItem item = null;
+	private ImageIcon placeholder;
+	private GameItem item;
 
-	EquipmentPanelSlot(final BufferedImage background, final BufferedImage placeholder)
+	EquipmentPanelSlot(final BufferedImage background)
 	{
 		super();
 
 		this.background = background;
-		this.placeholder = new ImageIcon(ImageUtil.resizeImage(ImgUtil.overlapImages(placeholder, background, false), IMAGE_SIZE, IMAGE_SIZE));
-
 		setVerticalAlignment(JLabel.CENTER);
 		setHorizontalAlignment(JLabel.CENTER);
-		setIcon(this.placeholder);
 	}
 
-	void setGameItem(final GameItem item, final AsyncBufferedImage image)
+	void setPlaceholder(final BufferedImage sprite)
 	{
-		if (!Objects.equals(this.item, item))
+		placeholder = new ImageIcon(ImageUtil.resizeImage(ImgUtil.overlapImages(sprite, background, false), IMAGE_SIZE, IMAGE_SIZE));
+		if (getIcon() == null)
 		{
 			setIcon(placeholder);
 		}
-		this.item = item;
-		setToolTipText(item == null ? null : item.getDisplayName());
-		if (image != null)
+	}
+
+	void setGameItem(final GameItem item, final ItemManager itemManager)
+	{
+		if (Objects.equals(this.item, item))
 		{
+			return;
+		}
+		this.item = item;
+		setIcon(placeholder);
+		setToolTipText(item == null ? null : item.getDisplayName());
+		if (item != null)
+		{
+			final AsyncBufferedImage image = itemManager.getImage(item.getId(), item.getQty(), item.isStackable());
 			image.onLoaded(() -> SwingUtilities.invokeLater(() ->
 			{
 				if (this.item == item)

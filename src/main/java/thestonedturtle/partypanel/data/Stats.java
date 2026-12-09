@@ -31,7 +31,6 @@ import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.api.VarPlayer;
 import net.runelite.client.party.PartyMember;
-import net.runelite.client.party.messages.PartyData;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -93,32 +92,14 @@ public class Stats
 		return combatLevel;
 	}
 
-	public void handleMemberUpdate(final PartyMember member, final PartyData delta)
+	void updateBaseLevels(final PartyMember member)
 	{
-		if (delta == null || delta.getStatBase() != null)
-		{
-			for (final Skill s : Skill.values())
-			{
-				baseLevels.put(s, member.getStatBase(s));
-			}
-			recalculateCombatLevel();
-		}
+		baseLevels.replaceAll((skill, level) -> member.getStatBase(skill));
+		recalculateCombatLevel();
+	}
 
-		if (delta == null || delta.getStatBoost() != null)
-		{
-			for (final Skill s : Skill.values())
-			{
-				boostedLevels.put(s, member.getStatBoost(s));
-			}
-		}
-
-		if (delta == null || delta.getSpecEnergy() != null)
-		{
-			specialPercent = member.getSpecEnergy();
-		}
-		if (delta == null || delta.getRunEnergy() != null)
-		{
-			runEnergy = member.getRunEnergy();
-		}
+	void updateBoostedLevels(final PartyMember member)
+	{
+		boostedLevels.replaceAll((skill, level) -> member.getStatBoost(skill));
 	}
 }
