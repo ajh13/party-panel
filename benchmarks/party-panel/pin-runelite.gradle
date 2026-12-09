@@ -1,0 +1,22 @@
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == 'net.runelite' && requested.version == 'latest.release') {
+                useVersion '1.13.9'
+            }
+        }
+    }
+    plugins.withId('java') {
+        def fixture = configurations.detachedConfiguration(dependencies.create('org.javassist:javassist:3.26.0-GA'))
+        tasks.register('writePartyBenchmarkClasspath') {
+            def output = file("$buildDir/party-panel-benchmark-classpath.txt")
+            inputs.files(configurations.testRuntimeClasspath, configurations.annotationProcessor, fixture)
+            outputs.file(output)
+            doLast {
+                def jars = configurations.testRuntimeClasspath.files + configurations.annotationProcessor.files + fixture.files
+                output.parentFile.mkdirs()
+                output.setText(jars.collect { it.absolutePath }.join(System.lineSeparator()), 'UTF-8')
+            }
+        }
+    }
+}
