@@ -24,15 +24,14 @@
  */
 package thestonedturtle.partypanel.data;
 
-import java.util.HashMap;
-import java.util.Map;
 import lombok.Getter;
 import net.runelite.api.Client;
-import net.runelite.api.EnumComposition;
-import net.runelite.api.EnumID;
 import net.runelite.api.Prayer;
-import net.runelite.api.Varbits;
+import net.runelite.client.party.PartyMember;
 import thestonedturtle.partypanel.ui.prayer.PrayerSprites;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class Prayers
 {
@@ -46,11 +45,10 @@ public class Prayers
 	 * <li> int	(boolean) whether the prayer can be activated </li>
 	 * </ul>
 	 */
-	public static final int PRAYER_IS_AVAILABLE = 464;
+	public static final int PRAYER_IS_AVAILABLE = 10154;
 
 	@Getter
 	private final Map<Prayer, PrayerData> prayerData = new HashMap<>();
-	private int[] prayerIds = new int[0];
 
 	public Prayers()
 	{
@@ -70,85 +68,62 @@ public class Prayers
 				updatePrayerState(p, client);
 			}
 		}
-		else
-		{
-			setCurrentPrayerIds(client);
-		}
 	}
 
 	public boolean updatePrayerState(final PrayerSprites p, final Client client)
 	{
-		if (prayerIds.length == 0)
-		{
-			setCurrentPrayerIds(client);
-		}
-
-		assert prayerIds.length > 0;
-		boolean changed, available, enabled, unlocked;
-
-		PrayerData data = prayerData.get(p.getPrayer());
+		boolean available, unlocked;
 		if (p.isUnlocked(client))
 		{
-			client.runScript(PRAYER_IS_AVAILABLE, prayerIds[p.getScriptIndex()]);
+			client.runScript(PRAYER_IS_AVAILABLE, p.getItemID());
 			available = client.getIntStack()[0] > 0;
-			enabled = client.isPrayerActive(p.getPrayer());
 			unlocked = true;
 		}
 		else
 		{
 			available = false;
-			enabled = false;
 			unlocked = false;
 		}
 
-
+		boolean changed;
+		PrayerData data = prayerData.get(p.getPrayer());
 		if (data == null)
 		{
-			data = new PrayerData(p.getPrayer(), available, enabled, unlocked);
+			// enabled is handled from PartyDataService, default to false
+			data = new PrayerData(p.getPrayer(), available, false, unlocked);
 			changed = true;
 		}
 		else
 		{
-			changed = data.isAvailable() != available || data.isEnabled() != enabled || data.isUnlocked() != unlocked;
+			changed = data.isAvailable() != available || data.isUnlocked() != unlocked;
 			data.setAvailable(available);
-			data.setEnabled(enabled);
+			data.setUnlocked(unlocked);
 		}
 
 		prayerData.put(data.getPrayer(), data);
 		return changed;
 	}
 
-	private void setCurrentPrayerIds(Client client)
-	{
-		final EnumComposition prayers = getPrayerEnum(client);
-		this.prayerIds = prayers.getIntVals();
-	}
-
-	private EnumComposition getPrayerEnum(Client client)
-	{
-		boolean deadeye = client.getVarbitValue(Varbits.PRAYER_DEADEYE_UNLOCKED) != 0;
-		boolean vigour = client.getVarbitValue(Varbits.PRAYER_MYSTIC_VIGOUR_UNLOCKED) != 0;
-
-		if (deadeye && vigour)
-		{
-			return client.getEnum(EnumID.PRAYERS_NORMAL_DEADEYE_MYSTIC_VIGOUR);
-		}
-		else if (deadeye)
-		{
-			return client.getEnum(EnumID.PRAYERS_NORMAL_DEADEYE);
-		}
-		else if (vigour)
-		{
-			return client.getEnum(EnumID.PRAYERS_NORMAL_MYSTIC_VIGOUR);
-		}
-		else
-		{
-			return client.getEnum(EnumID.PRAYERS_NORMAL);
-		}
-	}
-
 	public static boolean isUnlockedByDefault(Prayer p)
 	{
-		return !p.name().equals("DEADEYE") && !p.name().equals("MYSTIC_VIGOUR");
+		switch (p)
+		{
+			case DEADEYE:
+			case MYSTIC_VIGOUR:
+			case ZEAL:
+				return false;
+			default:
+				return true;
+		}
+	}
+
+	// PartyDataService handles transmitting currently enabled prayers
+	public void updateFromPartyMember(final PartyMember member)
+	{
+		for (final Prayer p : Prayer.values())
+		{
+			PrayerData data = prayerData.get(p);
+			data.setEnabled(member.getPrayers().contains(p));
+		}
 	}
 }
