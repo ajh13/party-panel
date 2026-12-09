@@ -460,21 +460,21 @@ public class PartyPanelPlugin extends Plugin
 		// In theory we could ignore these updates, but I am keeping this data locally for backwards compatibility reasons
 		// Mainly this allows us to view ourselves in the side panel by setting isLocalPlayer to always return false
 		// Which means we can test the plugin by viewing our own player without needing to multi-log
-		final PartyPlayer partyPlayer = partyMembers.computeIfAbsent(
-				event.getMemberId(), k -> new PartyPlayer());
-
-		final PartyMember newData = partyService.getMemberById(event.getMemberId());
-
-
 		clientThread.invoke(() ->
 		{
-			final boolean breakingChange = partyPlayer.updateMemberInfo(newData, itemManager);
+			final PartyMember member = partyService.getMemberById(event.getMemberId());
+			if (member == null)
+			{
+				return;
+			}
 
-			handlePlayerDataUpdate(event.getMemberId(), breakingChange);
+			final PartyPlayer player = partyMembers.computeIfAbsent(event.getMemberId(), id -> new PartyPlayer());
+			player.updateMemberInfo(member, itemManager, event);
+			handlePlayerDataUpdate(event.getMemberId());
 		});
 	}
 
-	private void handlePlayerDataUpdate(long memberId, boolean breakingBannerChange)
+	private void handlePlayerDataUpdate(long memberId)
 	{
 		if (isLocalPlayer(memberId))
 		{
@@ -490,7 +490,7 @@ public class PartyPanelPlugin extends Plugin
 
 		SwingUtilities.invokeLater(() ->
 		{
-			panel.drawPlayerPanel(player, breakingBannerChange);
+			panel.drawPlayerPanel(player);
 		});
 	}
 
