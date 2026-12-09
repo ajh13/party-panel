@@ -34,6 +34,7 @@ import java.awt.datatransfer.StringSelection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
@@ -133,8 +134,10 @@ class PartyPanel extends PluginPanel
 	void renderSidebar()
 	{
 		// Sort by their RSN first; If it doesn't exist sort by their Discord name instead
-		final List<PartyPlayer> players = plugin.getPartyMembers().values()
+		final List<PartyPlayer> players = plugin.getPartyMembers().entrySet()
 			.stream()
+			.filter(entry -> !plugin.isLocalPlayer(entry.getKey()))
+			.map(Map.Entry::getValue)
 			.sorted(Comparator.comparing(o -> Strings.isNullOrEmpty(o.getUsername()) ? o.getMember().getDisplayName() : o.getUsername()))
 			.collect(Collectors.toList());
 
