@@ -25,6 +25,7 @@
  */
 package thestonedturtle.partypanel.ui;
 
+import com.google.common.base.Strings;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -158,7 +159,7 @@ public class ControlsPanel extends JPanel
 	{
 		startButton.setText(plugin.isInParty() ? BTN_LEAVE_TEXT : BTN_CREATE_TEXT);
 		joinPartyButton.setVisible(!plugin.isInParty());
-		rejoinPartyButton.setVisible(!plugin.isInParty());
+		rejoinPartyButton.setVisible(!plugin.isInParty() && !Strings.isNullOrEmpty(plugin.getConfig().previousPartyId()));
 		copyPartyIdButton.setVisible(plugin.isInParty());
 
 		if (!plugin.getConfig().showPartyControls())
