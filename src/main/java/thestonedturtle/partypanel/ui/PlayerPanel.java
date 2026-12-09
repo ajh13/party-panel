@@ -26,7 +26,6 @@ package thestonedturtle.partypanel.ui;
 
 import lombok.Getter;
 import lombok.Setter;
-import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.SpriteID;
@@ -37,14 +36,11 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.components.materialtabs.MaterialTab;
 import net.runelite.client.ui.components.materialtabs.MaterialTabGroup;
-import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
 import thestonedturtle.partypanel.PartyPanelConfig;
-import thestonedturtle.partypanel.data.GameItem;
 import thestonedturtle.partypanel.data.PartyPlayer;
 import thestonedturtle.partypanel.data.PrayerData;
 import thestonedturtle.partypanel.data.events.PartyBatchedChange;
-import thestonedturtle.partypanel.ui.equipment.EquipmentPanelSlot;
 import thestonedturtle.partypanel.ui.equipment.PlayerEquipmentPanel;
 import thestonedturtle.partypanel.ui.prayer.PlayerPrayerPanel;
 import thestonedturtle.partypanel.ui.prayer.PrayerSlot;
@@ -73,7 +69,6 @@ public class PlayerPanel extends JPanel
 
 	private final PartyPlayer player;
 	private final SpriteManager spriteManager;
-	private final ItemManager itemManager;
 
 	private final PlayerBanner banner;
 	private final PlayerInventoryPanel inventoryPanel;
@@ -93,11 +88,10 @@ public class PlayerPanel extends JPanel
 		this.player = selectedPlayer;
 		this.config = config;
 		this.spriteManager = spriteManager;
-		this.itemManager = itemManager;
 		this.showInfo = config.autoExpandMembers();
 		this.banner = new PlayerBanner(selectedPlayer, showInfo, config.displayPlayerWorlds(), spriteManager);
 		this.inventoryPanel = new PlayerInventoryPanel(selectedPlayer.getInventory(), selectedPlayer.getRunesInPouch(), itemManager);
-		this.equipmentPanel = new PlayerEquipmentPanel(selectedPlayer.getEquipment(), selectedPlayer.getQuiver(), spriteManager, itemManager);
+		this.equipmentPanel = new PlayerEquipmentPanel(selectedPlayer, spriteManager, itemManager);
 		this.skillsPanel = new PlayerSkillsPanel(selectedPlayer, config.displayVirtualLevels(), spriteManager);
 		this.prayersPanel = new PlayerPrayerPanel(selectedPlayer, spriteManager);
 
@@ -224,31 +218,7 @@ public class PlayerPanel extends JPanel
 
 		if (tab == SpriteID.SideiconsInterface.EQUIPMENT)
 		{
-			for (final EquipmentInventorySlot equipSlot : EquipmentInventorySlot.values())
-			{
-				GameItem item = null;
-				if (player.getEquipment().length > equipSlot.getSlotIdx())
-				{
-					item = player.getEquipment()[equipSlot.getSlotIdx()];
-				}
-
-				final EquipmentPanelSlot slot = this.equipmentPanel.getPanelMap().get(equipSlot);
-				if (item != null && slot != null)
-				{
-					final AsyncBufferedImage img = itemManager.getImage(item.getId(), item.getQty(), item.isStackable());
-					slot.setGameItem(item, img);
-
-					// Ensure item is set when image loads
-					final GameItem finalItem = item;
-					img.onLoaded(() -> slot.setGameItem(finalItem, img));
-				}
-				else if (slot != null)
-				{
-					slot.setGameItem(null, null);
-				}
-			}
-
-			this.equipmentPanel.setQuiver(player.getQuiver());
+			equipmentPanel.refresh();
 		}
 
 		if (player.getStats() != null && tab == SpriteID.SideiconsInterface.STATS)
