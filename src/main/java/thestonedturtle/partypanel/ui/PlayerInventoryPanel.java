@@ -45,6 +45,7 @@ public class PlayerInventoryPanel extends JPanel
 	private static final Color INVI_BACKGROUND = new Color(62, 53, 41);
 
 	private final ItemManager itemManager;
+	private final JLabel[] slots = new JLabel[28];
 
 	public PlayerInventoryPanel(final GameItem[] items, final GameItem[] runePouchContents, final ItemManager itemManager)
 	{
@@ -56,51 +57,36 @@ public class PlayerInventoryPanel extends JPanel
 		setBackground(INVI_BACKGROUND);
 		setPreferredSize(PANEL_SIZE);
 
+		for (int i = 0; i < slots.length; i++)
+		{
+			final JLabel label = new JLabel();
+			label.setMinimumSize(INVI_SLOT_SIZE);
+			label.setPreferredSize(INVI_SLOT_SIZE);
+			label.setVerticalAlignment(JLabel.CENTER);
+			label.setHorizontalAlignment(JLabel.CENTER);
+			add(label);
+			slots[i] = label;
+		}
 		updateInventory(items, runePouchContents);
 	}
 
 	public void updateInventory(final GameItem[] items, final GameItem[] runePouchContents)
 	{
-		this.removeAll();
-
-		for (final GameItem i : items)
+		for (int i = 0; i < slots.length; i++)
 		{
-			final JLabel label = new JLabel();
-			label.setMinimumSize(INVI_SLOT_SIZE);
-			label.setPreferredSize(INVI_SLOT_SIZE);
-			label.setVerticalAlignment(JLabel.CENTER);
-			label.setHorizontalAlignment(JLabel.CENTER);
-
-			if (i != null)
+			final GameItem item = i < items.length ? items[i] : null;
+			final JLabel label = slots[i];
+			if (item == null)
 			{
-				String tooltip;
-				if (PartyPanelPlugin.RUNEPOUCH_ITEM_IDS.contains(i.getId()))
-				{
-					tooltip = getRunePouchHoverText(i, runePouchContents);
-				}
-				else
-				{
-					tooltip = i.getDisplayName();
-				}
-				label.setToolTipText(tooltip);
-				itemManager.getImage(i.getId(), i.getQty(), i.isStackable()).addTo(label);
+				label.setIcon(null);
+				label.setToolTipText(null);
+				continue;
 			}
 
-			add(label);
+			final boolean pouch = PartyPanelPlugin.RUNEPOUCH_ITEM_IDS.contains(item.getId());
+			label.setToolTipText(pouch ? getRunePouchHoverText(item, runePouchContents) : item.getDisplayName());
+			itemManager.getImage(item.getId(), item.getQty(), item.isStackable()).addTo(label);
 		}
-
-		for (int i = getComponentCount(); i < 28; i++)
-		{
-			final JLabel label = new JLabel();
-			label.setMinimumSize(INVI_SLOT_SIZE);
-			label.setPreferredSize(INVI_SLOT_SIZE);
-			label.setVerticalAlignment(JLabel.CENTER);
-			label.setHorizontalAlignment(JLabel.CENTER);
-			add(label);
-		}
-
-		revalidate();
-		repaint();
 	}
 
 	public String getRunePouchHoverText(final GameItem runePouch, final GameItem[] contents)

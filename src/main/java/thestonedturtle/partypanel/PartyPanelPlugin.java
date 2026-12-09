@@ -460,37 +460,20 @@ public class PartyPanelPlugin extends Plugin
 		// In theory we could ignore these updates, but I am keeping this data locally for backwards compatibility reasons
 		// Mainly this allows us to view ourselves in the side panel by setting isLocalPlayer to always return false
 		// Which means we can test the plugin by viewing our own player without needing to multi-log
-		final PartyPlayer partyPlayer = partyMembers.computeIfAbsent(
-				event.getMemberId(), k -> new PartyPlayer());
-
-		final PartyMember newData = partyService.getMemberById(event.getMemberId());
-
-
 		clientThread.invoke(() ->
 		{
-			final boolean breakingChange = partyPlayer.updateMemberInfo(newData, itemManager);
+			final PartyMember member = partyService.getMemberById(event.getMemberId());
+			if (member == null)
+			{
+				return;
+			}
 
-			handlePlayerDataUpdate(event.getMemberId(), breakingChange);
-		});
-	}
-
-	private void handlePlayerDataUpdate(long memberId, boolean breakingBannerChange)
-	{
-		if (isLocalPlayer(memberId))
-		{
-			return;
-		}
-
-		final PartyPlayer player = partyMembers.get(memberId);
-		if (player == null)
-		{
-			log.info("UNKNOWN MEMBER UPDATE: {}", memberId);
-			return;
-		}
-
-		SwingUtilities.invokeLater(() ->
-		{
-			panel.drawPlayerPanel(player, breakingBannerChange);
+			final PartyPlayer player = partyMembers.computeIfAbsent(event.getMemberId(), id -> new PartyPlayer());
+			player.updateMemberInfo(member, itemManager, event);
+			if (!isLocalPlayer(event.getMemberId()))
+			{
+				SwingUtilities.invokeLater(() -> panel.getOrCreatePlayerPanel(player).update(event));
+			}
 		});
 	}
 
@@ -538,44 +521,34 @@ public class PartyPanelPlugin extends Plugin
 			return;
 		}
 
-		// create new PartyPlayer for this member if they don't already exist
-		final PartyPlayer player = partyMembers.computeIfAbsent(
-				e.getMemberId(),
-				k -> new PartyPlayer(partyService.getMemberById(e.getMemberId()), itemManager));
-
-		// Create placeholder prayer object
-		if (player.getPrayers() == null && (e.getAp() != null || e.getUp() != null))
-		{
-			player.setPrayers(new Prayers());
-		}
-
 		clientThread.invoke(() ->
 		{
+			final PartyMember member = partyService.getMemberById(e.getMemberId());
+			if (member == null)
+			{
+				return;
+			}
+			final PartyPlayer player = partyMembers.computeIfAbsent(e.getMemberId(), id -> new PartyPlayer(member, itemManager));
 			e.process(player, itemManager);
 
-			SwingUtilities.invokeLater(() ->
-			{
-				panel.drawPlayerPanel(player, e.hasBreakingBannerChange());
-			});
+			SwingUtilities.invokeLater(() -> panel.getOrCreatePlayerPanel(player).update(e));
 		});
 	}
 
 	@Subscribe
 	public void onPartyMemberAvatar(PartyMemberAvatar e)
 	{
-		if (isLocalPlayer(e.getMemberId()) || partyMembers.get(e.getMemberId()) == null)
+		if (isLocalPlayer(e.getMemberId()))
 		{
 			return;
 		}
 
-		final PartyPlayer player = partyMembers.get(e.getMemberId());
-		player.setMember(partyService.getMemberById(e.getMemberId()));
 		SwingUtilities.invokeLater(() ->
 		{
 			final PlayerPanel p = panel.getPlayerPanelMap().get(e.getMemberId());
 			if (p != null)
 			{
-				p.getBanner().refreshStats();
+				p.getBanner().updateAvatar();
 			}
 		});
 	}

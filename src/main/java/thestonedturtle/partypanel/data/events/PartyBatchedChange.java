@@ -106,13 +106,6 @@ public class PartyBatchedChange extends PartyMemberMessage
 		}
 	}
 
-	public boolean hasBreakingBannerChange()
-	{
-		return m != null
-				&& m.stream()
-				.anyMatch(e -> e.t.equals(PartyMiscChange.PartyMisc.W));
-	}
-
 	public static <E extends Enum<E>> int pack(Collection<E> items)
 	{
 		int i = 0;

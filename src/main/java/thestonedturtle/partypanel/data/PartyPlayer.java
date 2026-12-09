@@ -34,6 +34,7 @@ import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.party.PartyMember;
+import net.runelite.client.party.messages.PartyData;
 import thestonedturtle.partypanel.PartyPanelPlugin;
 
 import java.util.Objects;
@@ -55,7 +56,6 @@ public class PartyPlayer
 	private Quiver quiver;
 	// 0=Standard, 1=Ancient, 2=Lunar, 3=Arceuus
 	private int spellbook;
-	private transient MemberBannerSnapshot snapshot;
 
 	public PartyPlayer()
 	{
@@ -140,46 +140,27 @@ public class PartyPlayer
 		return Math.min(stats.getBaseLevels().get(skill), allowVirtualLevels ? 126 : 99);
 	}
 
-	public boolean updateMemberInfo(final PartyMember newData, final ItemManager itemManager)
+	public void updateMemberInfo(final PartyMember newData, final ItemManager itemManager)
 	{
-		final PartyMember oldMember = member;
+		updateMemberInfo(newData, itemManager, null);
+	}
+
+	public void updateMemberInfo(final PartyMember newData, final ItemManager itemManager, final PartyData delta)
+	{
+		// The first delta may arrive after RuneLite has already populated other member fields.
+		final boolean full = delta == null || member != newData || stats == null;
 		member = newData;
 
-		if (member.getInv() != null)
+		if ((full || delta.getInv() != null) && member.getInv() != null)
 		{
 			inventory = GameItem.convertItemsToGameItems(member.getInv(), itemManager);
-			quiver.setInInventory(false);
-			for (final GameItem item : inventory)
-			{
-				if (item == null)
-				{
-					continue;
-				}
-
-				if (PartyPanelPlugin.DIZANAS_QUIVER_IDS.contains(item.getId()))
-				{
-					quiver.setInInventory(true);
-					break;
-				}
-			}
+			quiver.setInInventory(containsQuiver(inventory));
 		}
 
-		if (member.getWorn() != null)
+		if ((full || delta.getWorn() != null) && member.getWorn() != null)
 		{
 			equipment = GameItem.convertItemsToGameItems(member.getWorn(), itemManager);
-			quiver.setBeingWorn(false);
-			for (final GameItem item : equipment)
-			{
-				if (item == null)
-				{
-					continue;
-				}
-
-				if (PartyPanelPlugin.DIZANAS_QUIVER_IDS.contains(item.getId()))
-				{
-					quiver.setBeingWorn(true);
-				}
-			}
+			quiver.setBeingWorn(containsQuiver(equipment));
 		}
 
 		if (prayers == null)
@@ -187,7 +168,7 @@ public class PartyPlayer
 			prayers = new Prayers();
 		}
 
-		if (member.getPrayers() != null)
+		if ((full || delta.getPrayers() != null) && member.getPrayers() != null)
 		{
 			prayers.updateFromPartyMember(member);
 		}
@@ -196,25 +177,29 @@ public class PartyPlayer
 		{
 			stats = new Stats();
 		}
-		stats.handleMemberUpdate(member);
+		stats.handleMemberUpdate(member, full ? null : delta);
 
-		if (member.getRunepouch() != null)
+		if ((full || delta.getRunePouch() != null) && member.getRunepouch() != null)
 		{
 			runesInPouch = GameItem.convertItemsToGameItems(member.getRunepouch(), itemManager);
 		}
 
-		if (member.getQuiver() != null)
+		if (full || delta.getQuiver() != null)
 		{
-			quiver.setQuiverAmmo(new GameItem(member.getQuiver(), itemManager));
-			// inv and worn checks handle the other properties of quiver
+			quiver.setQuiverAmmo(member.getQuiver() == null ? null : new GameItem(member.getQuiver(), itemManager));
 		}
+	}
 
-		final MemberBannerSnapshot newSnapshot = MemberBannerSnapshot.of(member, stats.getCombatLevel());
-		final boolean hasBreakingChange = oldMember == null || !newSnapshot.equals(snapshot);
-
-		snapshot = newSnapshot;
-
-		return hasBreakingChange;
+	private static boolean containsQuiver(final GameItem[] items)
+	{
+		for (final GameItem item : items)
+		{
+			if (item != null && PartyPanelPlugin.DIZANAS_QUIVER_IDS.contains(item.getId()))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public String getUsername()

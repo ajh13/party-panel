@@ -38,7 +38,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
-import lombok.Getter;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.SpriteID;
 import net.runelite.client.game.ItemManager;
@@ -47,7 +46,7 @@ import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
 import thestonedturtle.partypanel.data.GameItem;
-import thestonedturtle.partypanel.data.Quiver;
+import thestonedturtle.partypanel.data.PartyPlayer;
 
 public class PlayerEquipmentPanel extends JPanel
 {
@@ -78,19 +77,17 @@ public class PlayerEquipmentPanel extends JPanel
 	private static final Border BORDER_LEFT = new EmptyBorder(0, 15, 0, 0);
 	private static final Border BORDER_RIGHT = new EmptyBorder(0, 0, 0, 15);
 
-	@Getter
 	private final Map<EquipmentInventorySlot, EquipmentPanelSlot> panelMap = new HashMap<>();
-	private EquipmentPanelSlot quiverSlot = null;
 
 	private final ItemManager itemManager;
 	private final SpriteManager spriteManager;
-	private Quiver quiver;
+	private final PartyPlayer player;
 
-	public PlayerEquipmentPanel(final GameItem[] items, final Quiver quiver, final SpriteManager spriteManager, final ItemManager itemManager)
+	public PlayerEquipmentPanel(final PartyPlayer player, final SpriteManager spriteManager, final ItemManager itemManager)
 	{
 		super();
 
-		this.quiver = quiver;
+		this.player = player;
 		this.spriteManager = spriteManager;
 		this.itemManager = itemManager;
 
@@ -99,7 +96,7 @@ public class PlayerEquipmentPanel extends JPanel
 		this.setLayout(new GridBagLayout());
 		this.setBackground(new Color(62, 53, 41));
 
-		spriteManager.getSpriteAsync(SpriteID.EQUIPMENT_SLOT_TILE, 0, img -> SwingUtilities.invokeLater(() -> createPanel(items, img)));
+		spriteManager.getSpriteAsync(SpriteID.EQUIPMENT_SLOT_TILE, 0, img -> SwingUtilities.invokeLater(() -> createPanel(img)));
 	}
 
 	@Override
@@ -112,7 +109,7 @@ public class PlayerEquipmentPanel extends JPanel
 		g2d.drawImage(PANEL_BACKGROUND, x, y, null);
 	}
 
-	private void createPanel(final GameItem[] items, final BufferedImage background)
+	private void createPanel(final BufferedImage background)
 	{
 		this.removeAll();
 
@@ -125,123 +122,87 @@ public class PlayerEquipmentPanel extends JPanel
 		// First row
 		c.gridx = 1;
 		c.gridy = 0;
-		createEquipmentPanelSlot(EquipmentInventorySlot.HEAD, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.HEAD, background, c, null);
 		c.anchor = GridBagConstraints.WEST;
 		c.gridx++;
 		// quiver, which should be hidden by default.
-		createEquipmentPanelSlot(null, quiver.getQuiverAmmo(), background, c, null);
+		createEquipmentPanelSlot(null, background, c, null);
 
 		c.gridx = 0;
 		c.gridy++;
 		c.anchor = GridBagConstraints.EAST;
-		createEquipmentPanelSlot(EquipmentInventorySlot.CAPE, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.CAPE, background, c, null);
 		c.anchor = GridBagConstraints.CENTER;
 		c.gridx++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.AMULET, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.AMULET, background, c, null);
 		c.gridx++;
 		c.anchor = GridBagConstraints.WEST;
-		createEquipmentPanelSlot(EquipmentInventorySlot.AMMO, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.AMMO, background, c, null);
 		c.anchor = GridBagConstraints.CENTER;
 
 		c.gridx = 0;
 		c.gridy++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.WEAPON, items, background, c, BORDER_RIGHT);
+		createEquipmentPanelSlot(EquipmentInventorySlot.WEAPON, background, c, BORDER_RIGHT);
 		c.gridx++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.BODY, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.BODY, background, c, null);
 		c.gridx++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.SHIELD, items, background, c, BORDER_LEFT);
+		createEquipmentPanelSlot(EquipmentInventorySlot.SHIELD, background, c, BORDER_LEFT);
 
 		c.gridx = 1;
 		c.gridy++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.LEGS, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.LEGS, background, c, null);
 		c.gridx = 0;
 		c.gridy++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.GLOVES, items, background, c, BORDER_RIGHT);
+		createEquipmentPanelSlot(EquipmentInventorySlot.GLOVES, background, c, BORDER_RIGHT);
 		c.gridx++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.BOOTS, items, background, c);
+		createEquipmentPanelSlot(EquipmentInventorySlot.BOOTS, background, c, null);
 		c.gridx++;
-		createEquipmentPanelSlot(EquipmentInventorySlot.RING, items, background, c, BORDER_LEFT);
-
-		this.revalidate();
-		this.repaint();
+		createEquipmentPanelSlot(EquipmentInventorySlot.RING, background, c, BORDER_LEFT);
 	}
 
-	public void setQuiver(final Quiver quiver)
+	public void refresh()
 	{
-		this.quiver = quiver;
-		if (quiverSlot == null)
+		panelMap.forEach(this::updateSlot);
+	}
+
+	private void updateSlot(final EquipmentInventorySlot slot, final EquipmentPanelSlot panel)
+	{
+		final GameItem item;
+		if (slot == null)
 		{
-			return;
+			item = player.getQuiver().getQuiverAmmo();
+			panel.setVisible(player.getQuiver().isSlotVisible());
 		}
-
-		final GameItem quiverAmmoItem = quiver.getQuiverAmmo();
-		quiverSlot.setVisible(quiver.isSlotVisible());
-		if (quiverAmmoItem == null)
+		else
 		{
-			quiverSlot.setGameItem(null, null);
-			return;
+			final GameItem[] items = player.getEquipment();
+			item = slot.getSlotIdx() < items.length ? items[slot.getSlotIdx()] : null;
 		}
-
-		final AsyncBufferedImage img = itemManager.getImage(quiverAmmoItem.getId(), quiverAmmoItem.getQty(), quiverAmmoItem.isStackable());
-
-		// Set now and onLoaded as onLoaded could trigger before the lambda is registered
-		quiverSlot.setGameItem(quiverAmmoItem, img);
-		img.onLoaded(() -> quiverSlot.setGameItem(quiverAmmoItem, img));
-	}
-
-	private void createEquipmentPanelSlot(final EquipmentInventorySlot slot, final GameItem[] items,
-		final BufferedImage background, final GridBagConstraints c)
-	{
-		createEquipmentPanelSlot(slot, items, background, c, null);
-	}
-
-	private void createEquipmentPanelSlot(final EquipmentInventorySlot slot, final GameItem[] items,
-		final BufferedImage background, final GridBagConstraints constraints, final Border border)
-	{
-		final GameItem item = items.length > slot.getSlotIdx() ? items[slot.getSlotIdx()] : null;
-		createEquipmentPanelSlot(slot, item, background, constraints, border);
-	}
-
-	private void createEquipmentPanelSlot(final EquipmentInventorySlot slot, final GameItem item,
-		final BufferedImage background, final GridBagConstraints constraints, final Border border)
-	{
-		// Quiver support
-		final int spriteID = slot != null ? EQUIPMENT_SLOT_SPRITE_MAP.get(slot) : EQUIPMENT_SLOT_SPRITE_MAP.get(EquipmentInventorySlot.AMMO);
-		createEquipmentPanelSlot(slot, item, background, constraints, border, spriteID);
-	}
-
-	private void createEquipmentPanelSlot(final EquipmentInventorySlot slot, final GameItem item,
-		final BufferedImage background, final GridBagConstraints constraints, final Border border, final int spriteID)
-	{
-		// Clone constraints for async support
-		final GridBagConstraints c = (GridBagConstraints) constraints.clone();
 		final AsyncBufferedImage image = item == null ? null : itemManager.getImage(item.getId(), item.getQty(), item.isStackable());
+		panel.setGameItem(item, image);
+	}
+
+	private void createEquipmentPanelSlot(final EquipmentInventorySlot slot,
+		final BufferedImage background, final GridBagConstraints constraints, final Border border)
+	{
+		// The extra quiver slot uses the ammo placeholder.
+		final int spriteID = EQUIPMENT_SLOT_SPRITE_MAP.get(slot == null ? EquipmentInventorySlot.AMMO : slot);
+		final GridBagConstraints c = (GridBagConstraints) constraints.clone();
 
 		spriteManager.getSpriteAsync(spriteID, 0, img ->
 			SwingUtilities.invokeLater(() ->
 			{
-				final EquipmentPanelSlot panel = new EquipmentPanelSlot(item, image, background, img);
+				final EquipmentPanelSlot panel = new EquipmentPanelSlot(background, img);
 				if (border != null)
 				{
 					panel.setBorder(border);
 				}
 
-				if (slot != null)
-				{
-					panelMap.put(slot, panel);
-				}
-				else
-				{
-					quiverSlot = panel;
-					panel.setVisible(quiver.isSlotVisible());
-				}
-
-				if (image != null)
-				{
-					image.onLoaded(() -> panel.setGameItem(item, image));
-				}
-
+				panelMap.put(slot, panel);
+				updateSlot(slot, panel);
 				add(panel, c);
+				revalidate();
+				repaint();
 			}));
 	}
 }

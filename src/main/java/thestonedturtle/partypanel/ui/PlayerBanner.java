@@ -26,10 +26,10 @@ package thestonedturtle.partypanel.ui;
 
 import com.google.common.base.Strings;
 import lombok.Getter;
-import lombok.Setter;
 import net.runelite.api.Constants;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.SpriteID;
+import net.runelite.client.game.AlternateSprites;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.PluginPanel;
@@ -52,6 +52,7 @@ import java.awt.Insets;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public class PlayerBanner extends JPanel
 {
@@ -60,6 +61,10 @@ public class PlayerBanner extends JPanel
 	private static final BufferedImage EXPAND_ICON = ImageUtil.loadImageResource(PlayerPanel.class, "expand.png");
 	private static final String SPECIAL_ATTACK_NAME = "Special Attack";
 	private static final String RUN_ENERGY_NAME = "Run Energy";
+	private static final int VENOM_THRESHOLD = 1000000;
+	private static final BufferedImage HEART_DISEASE = ImageUtil.loadImageResource(AlternateSprites.class, AlternateSprites.DISEASE_HEART);
+	private static final BufferedImage HEART_POISON = ImageUtil.loadImageResource(AlternateSprites.class, AlternateSprites.POISON_HEART);
+	private static final BufferedImage HEART_VENOM = ImageUtil.loadImageResource(AlternateSprites.class, AlternateSprites.VENOM_HEART);
 
 	@Getter
 	private final JPanel statsPanel = new JPanel();
@@ -68,25 +73,28 @@ public class PlayerBanner extends JPanel
 	private final Map<String, JLabel> iconLabels = new HashMap<>();
 	@Getter
 	private final JLabel expandIcon = new JLabel();
+	private final JLabel usernameLabel = new JLabel();
 	private final JLabel worldLabel = new JLabel();
 	private final JLabel spellbookIcon = new JLabel();
 
 	private final ImageIcon expandIconUp;
 	private final ImageIcon expandIconDown;
+	private final PartyPlayer player;
+	private final SpriteManager spriteManager;
 
-	@Setter
-	@Getter
-	private PartyPlayer player;
-	private boolean checkIcon;
-
-	private BufferedImage currentHeart = null;
+	private String username;
+	private int combatLevel = Integer.MIN_VALUE;
+	private int world = -1;
+	private int spellbook = Integer.MIN_VALUE;
+	private BufferedImage avatar;
+	private BufferedImage currentHeart;
 	private boolean usingStamIcon;
 
 	public PlayerBanner(final PartyPlayer player, boolean expanded, boolean displayWorld, SpriteManager spriteManager)
 	{
 		super();
 		this.player = player;
-
+		this.spriteManager = spriteManager;
 		this.setLayout(new GridBagLayout());
 		this.setPreferredSize(new Dimension(PluginPanel.PANEL_WIDTH - 14, 75));
 		this.setBorder(new EmptyBorder(2, 5, 2, 5));
@@ -98,49 +106,32 @@ public class PlayerBanner extends JPanel
 
 		expandIconDown = new ImageIcon(EXPAND_ICON);
 		expandIconUp = new ImageIcon(ImageUtil.rotateImage(EXPAND_ICON, Math.PI));
-		if (expanded)
-		{
-			expandIcon.setIcon(expandIconUp);
-		}
-		else
-		{
-			expandIcon.setIcon(expandIconDown);
-		}
+		setExpandIcon(expanded);
 
 		worldLabel.setHorizontalTextPosition(JLabel.LEFT);
 		worldLabel.setVisible(displayWorld);
 
 		usingStamIcon = player.isStaminaActive();
-		statsPanel.add(createIconPanel(spriteManager, SpriteID.Staticons.HITPOINTS, Skill.HITPOINTS.getName(), String.valueOf(player.getSkillBoostedLevel(Skill.HITPOINTS))));
-		statsPanel.add(createIconPanel(spriteManager, SpriteID.Staticons.PRAYER, Skill.PRAYER.getName(), String.valueOf(player.getSkillBoostedLevel(Skill.PRAYER))));
-		statsPanel.add(createIconPanel(spriteManager, SpriteID.OVERLAY_MULTIWAY, SPECIAL_ATTACK_NAME, player.getStats() == null ? "0" : String.valueOf(player.getStats().getSpecialPercent())));
-		statsPanel.add(createIconPanel(spriteManager,
+		statsPanel.add(createIconPanel(SpriteID.Staticons.HITPOINTS, Skill.HITPOINTS.getName()));
+		statsPanel.add(createIconPanel(SpriteID.Staticons.PRAYER, Skill.PRAYER.getName()));
+		statsPanel.add(createIconPanel(SpriteID.OVERLAY_MULTIWAY, SPECIAL_ATTACK_NAME));
+		statsPanel.add(createIconPanel(
 				usingStamIcon ? SpriteID.OrbIcon.RUN_ICON_SLOWED_DEPLETION : SpriteID.OrbIcon.RUN,
-				RUN_ENERGY_NAME, player.getStats() == null ? "0" : String.valueOf(player.getStats().getRunEnergy()))
+				RUN_ENERGY_NAME)
 		);
 
-		updateSpellbookIcon(player.getSpellbook(), spriteManager);
-
-		recreatePanel();
+		createPanel();
+		refresh();
 	}
 
 	// True = arrow up; False = arrow down
 	public void setExpandIcon(boolean direction)
 	{
-		if (direction)
-		{
-			expandIcon.setIcon(expandIconUp);
-		}
-		else
-		{
-			expandIcon.setIcon(expandIconDown);
-		}
+		expandIcon.setIcon(direction ? expandIconUp : expandIconDown);
 	}
 
-	public void recreatePanel()
+	private void createPanel()
 	{
-		removeAll();
-
 		final GridBagConstraints c = new GridBagConstraints();
 		c.anchor = GridBagConstraints.NORTHWEST;
 		c.gridx = 0;
@@ -155,12 +146,6 @@ public class PlayerBanner extends JPanel
 		iconLabel.setMinimumSize(ICON_SIZE);
 		iconLabel.setOpaque(false);
 
-		checkIcon = player.getMember().getAvatar() == null;
-		if (!checkIcon)
-		{
-			addIcon();
-		}
-
 		final GridBagConstraints iconConstraints = (GridBagConstraints) c.clone();
 		iconConstraints.insets = new Insets(2, 0, 0, 0);
 		add(iconLabel, iconConstraints);
@@ -169,28 +154,6 @@ public class PlayerBanner extends JPanel
 		final JPanel nameContainer = new JPanel(new GridLayout(2, 1));
 		nameContainer.setBorder(new EmptyBorder(0, 5, 0, 0));
 		nameContainer.setOpaque(false);
-
-		final JLabel usernameLabel = new JLabel();
-		if (Strings.isNullOrEmpty(player.getUsername()))
-		{
-			usernameLabel.setText("Not logged in");
-		}
-		else
-		{
-			final String levelText = player.getStats() == null ? "" : " (level-" + player.getStats().getCombatLevel() + ")";
-			usernameLabel.setText(player.getUsername() + levelText);
-		}
-
-		worldLabel.setText("Not logged in");
-		if (Strings.isNullOrEmpty(player.getUsername()))
-		{
-			worldLabel.setText("");
-		}
-		else if (player.getWorld() > 0)
-		{
-
-			worldLabel.setText("World " + player.getWorld());
-		}
 
 		final JPanel topRow = new JPanel(new BorderLayout());
 		topRow.setOpaque(false);
@@ -209,7 +172,6 @@ public class PlayerBanner extends JPanel
 		c.fill = GridBagConstraints.HORIZONTAL;
 		add(nameContainer, c);
 
-		refreshStats();
 		c.gridy++;
 		c.weightx = 0;
 		c.gridx = 0;
@@ -218,46 +180,55 @@ public class PlayerBanner extends JPanel
 
 		c.weighty = 1.0;
 		add(Box.createGlue(), c);
-
-		revalidate();
-		repaint();
 	}
 
-	private void addIcon()
+	public void updateAvatar()
 	{
-		final BufferedImage resized = ImageUtil.resizeImage(player.getMember().getAvatar(), Constants.ITEM_SPRITE_WIDTH - 4, Constants.ITEM_SPRITE_HEIGHT);
-		iconLabel.setIcon(new ImageIcon(resized));
-	}
-
-	public void refreshStats()
-	{
-		if (checkIcon)
+		final BufferedImage image = player.getMember() == null ? null : player.getMember().getAvatar();
+		if (image != avatar)
 		{
-			if (player.getMember().getAvatar() != null)
-			{
-				addIcon();
-				checkIcon = false;
-			}
+			avatar = image;
+			iconLabel.setIcon(image == null ? null : new ImageIcon(ImageUtil.resizeImage(image, ICON_SIZE.width, ICON_SIZE.height)));
 		}
-
-		statLabels.getOrDefault(Skill.HITPOINTS.getName(), new JLabel()).setText(String.valueOf(player.getSkillBoostedLevel(Skill.HITPOINTS)));
-		statLabels.getOrDefault(Skill.PRAYER.getName(), new JLabel()).setText(String.valueOf(player.getSkillBoostedLevel(Skill.PRAYER)));
-		statLabels.getOrDefault(SPECIAL_ATTACK_NAME, new JLabel()).setText(player.getStats() == null ? "0" : String.valueOf(player.getStats().getSpecialPercent()));
-		statLabels.getOrDefault(RUN_ENERGY_NAME, new JLabel()).setText(player.getStats() == null ? "0" : String.valueOf(player.getStats().getRunEnergy()));
-
-		statsPanel.revalidate();
-		statsPanel.repaint();
 	}
 
-	private JPanel createIconPanel(final SpriteManager spriteManager, final int spriteID, final String name,
-								   final String value)
+	public void refresh()
+	{
+		final String newName = player.getUsername();
+		final boolean nameChanged = !Objects.equals(username, newName);
+		final int newLevel = player.getStats() == null ? -1 : player.getStats().getCombatLevel();
+		if (nameChanged || combatLevel != newLevel)
+		{
+			username = newName;
+			combatLevel = newLevel;
+			final String levelText = combatLevel < 0 ? "" : " (level-" + combatLevel + ")";
+			usernameLabel.setText(Strings.isNullOrEmpty(username) ? "Not logged in" : username + levelText);
+		}
+		if (nameChanged || world != player.getWorld())
+		{
+			updateWorld(player.getWorld(), worldLabel.isVisible());
+		}
+		if (spellbook != player.getSpellbook())
+		{
+			updateSpellbookIcon(player.getSpellbook());
+		}
+		updateAvatar();
+		updateHeart();
+		setUsingStamIcon(player.isStaminaActive());
+		statLabels.get(Skill.HITPOINTS.getName()).setText(String.valueOf(player.getSkillBoostedLevel(Skill.HITPOINTS)));
+		statLabels.get(Skill.PRAYER.getName()).setText(String.valueOf(player.getSkillBoostedLevel(Skill.PRAYER)));
+		statLabels.get(SPECIAL_ATTACK_NAME).setText(player.getStats() == null ? "0" : String.valueOf(player.getStats().getSpecialPercent()));
+		statLabels.get(RUN_ENERGY_NAME).setText(player.getStats() == null ? "0" : String.valueOf(player.getStats().getRunEnergy()));
+	}
+
+	private JPanel createIconPanel(final int spriteID, final String name)
 	{
 		final JLabel iconLabel = new JLabel();
 		iconLabel.setPreferredSize(STAT_ICON_SIZE);
 		iconLabels.put(name, iconLabel);
-		setSpriteIcon(name, spriteID, spriteManager);
+		setSpriteIcon(name, spriteID);
 
-		final JLabel textLabel = new JLabel(value);
+		final JLabel textLabel = new JLabel();
 		textLabel.setHorizontalAlignment(JLabel.CENTER);
 		textLabel.setHorizontalTextPosition(JLabel.CENTER);
 		statLabels.put(name, textLabel);
@@ -272,57 +243,54 @@ public class PlayerBanner extends JPanel
 		return panel;
 	}
 
-	private void setSpriteIcon(String statLabelKey, final int spriteID, final SpriteManager spriteManager)
+	private void setSpriteIcon(String statLabelKey, final int spriteID)
 	{
 		final JLabel label = iconLabels.get(statLabelKey);
+		label.putClientProperty("spriteId", spriteID);
 		spriteManager.getSpriteAsync(spriteID, 0, img ->
 				SwingUtilities.invokeLater(() ->
 				{
-					if (spriteID == SpriteID.Staticons.PRAYER)
+					if (Objects.equals(label.getClientProperty("spriteId"), spriteID))
 					{
-						label.setIcon(new ImageIcon(ImageUtil.resizeImage(img, STAT_ICON_SIZE.width + 2, STAT_ICON_SIZE.height + 2)));
+						final int padding = spriteID == SpriteID.Staticons.PRAYER ? 2 : 0;
+						label.setIcon(new ImageIcon(ImageUtil.resizeImage(img, STAT_ICON_SIZE.width + padding, STAT_ICON_SIZE.height + padding)));
 					}
-					else
-					{
-						label.setIcon(new ImageIcon(ImageUtil.resizeImage(img, STAT_ICON_SIZE.width, STAT_ICON_SIZE.height)));
-					}
-					label.revalidate();
-					label.repaint();
 				}));
 	}
 
-	private void setBufferedIcon(String statLabelKey, final BufferedImage img)
+	private void updateHeart()
 	{
-		final JLabel label = iconLabels.get(statLabelKey);
-		SwingUtilities.invokeLater(() ->
+		BufferedImage img = null;
+		if (player.getPoison() >= VENOM_THRESHOLD)
 		{
-			label.setIcon(new ImageIcon(ImageUtil.resizeImage(img, STAT_ICON_SIZE.width, STAT_ICON_SIZE.height)));
-			label.revalidate();
-			label.repaint();
-		});
-	}
-
-	public void setCurrentHeart(final BufferedImage img, SpriteManager spriteManager)
-	{
-		// If the new value is the same then do nothing
-		if ((img == null && currentHeart == null) || (img != null && img.equals(currentHeart)))
+			img = HEART_VENOM;
+		}
+		else if (player.getPoison() > 0)
+		{
+			img = HEART_POISON;
+		}
+		else if (player.getDisease() > 0)
+		{
+			img = HEART_DISEASE;
+		}
+		if (img == currentHeart)
 		{
 			return;
 		}
 		currentHeart = img;
 		if (currentHeart == null)
 		{
-			setSpriteIcon(Skill.HITPOINTS.getName(), SpriteID.Staticons.HITPOINTS, spriteManager);
+			setSpriteIcon(Skill.HITPOINTS.getName(), SpriteID.Staticons.HITPOINTS);
 		}
 		else
 		{
-			setBufferedIcon(Skill.HITPOINTS.getName(), currentHeart);
+			final JLabel label = iconLabels.get(Skill.HITPOINTS.getName());
+			label.putClientProperty("spriteId", null);
+			label.setIcon(new ImageIcon(ImageUtil.resizeImage(img, STAT_ICON_SIZE.width, STAT_ICON_SIZE.height)));
 		}
-		statsPanel.revalidate();
-		statsPanel.repaint();
 	}
 
-	public void setUsingStamIcon(final boolean isStaminaPotted, SpriteManager spriteManager)
+	private void setUsingStamIcon(final boolean isStaminaPotted)
 	{
 		if (isStaminaPotted == usingStamIcon)
 		{
@@ -331,19 +299,26 @@ public class PlayerBanner extends JPanel
 
 		usingStamIcon = isStaminaPotted;
 		final int id = usingStamIcon ? SpriteID.OrbIcon.RUN_ICON_SLOWED_DEPLETION : SpriteID.OrbIcon.RUN;
-		setSpriteIcon(RUN_ENERGY_NAME, id, spriteManager);
-		statsPanel.revalidate();
-		statsPanel.repaint();
+		setSpriteIcon(RUN_ENERGY_NAME, id);
 	}
 
 	public void updateWorld(int world, boolean displayWorlds)
 	{
+		this.world = world;
 		worldLabel.setVisible(displayWorlds);
-		worldLabel.setText("World " + world);
+		if (Strings.isNullOrEmpty(username))
+		{
+			worldLabel.setText("");
+		}
+		else
+		{
+			worldLabel.setText(world > 0 ? "World " + world : "Not logged in");
+		}
 	}
 
-	void updateSpellbookIcon(int spellbook, SpriteManager spriteManager)
+	private void updateSpellbookIcon(int spellbook)
 	{
+		this.spellbook = spellbook;
 		int spriteID;
 		String name;
 		switch (spellbook)
@@ -368,7 +343,13 @@ public class PlayerBanner extends JPanel
 		spriteManager.getSpriteAsync(spriteID, 0, img ->
 		{
 			final BufferedImage resized = ImageUtil.resizeImage(img, 20, 20);
-			SwingUtilities.invokeLater(() -> spellbookIcon.setIcon(new ImageIcon(resized)));
+			SwingUtilities.invokeLater(() ->
+			{
+				if (this.spellbook == spellbook)
+				{
+					spellbookIcon.setIcon(new ImageIcon(resized));
+				}
+			});
 		});
 		spellbookIcon.setToolTipText(name);
 	}
