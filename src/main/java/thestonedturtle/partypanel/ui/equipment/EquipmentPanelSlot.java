@@ -25,51 +25,60 @@
 package thestonedturtle.partypanel.ui.equipment;
 
 import java.awt.image.BufferedImage;
+import java.util.Objects;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
-import lombok.Getter;
+import javax.swing.SwingUtilities;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
-import net.runelite.client.util.QuantityFormatter;
 import thestonedturtle.partypanel.ImgUtil;
 import thestonedturtle.partypanel.data.GameItem;
 
 public class EquipmentPanelSlot extends JLabel
 {
-	private final int IMAGE_SIZE = 48; // Background is squared at 32x32, we want 50% bigger so 48x48
+	private static final int IMAGE_SIZE = 48; // Background is squared at 32x32, we want 50% bigger so 48x48
 	private final BufferedImage background;
-	private final BufferedImage placeholder;
-	@Getter
-	private GameItem item = null;
+	private ImageIcon placeholder;
+	private GameItem item;
 
-	EquipmentPanelSlot(final GameItem item, final BufferedImage image, final BufferedImage background, final BufferedImage placeholder)
+	EquipmentPanelSlot(final BufferedImage background)
 	{
 		super();
 
 		this.background = background;
-		this.placeholder = ImageUtil.resizeImage(ImgUtil.overlapImages(placeholder, background, false), IMAGE_SIZE, IMAGE_SIZE);
-
 		setVerticalAlignment(JLabel.CENTER);
 		setHorizontalAlignment(JLabel.CENTER);
-		setGameItem(item, image);
 	}
 
-	public void setGameItem(final GameItem item, final BufferedImage image)
+	void setPlaceholder(final BufferedImage sprite)
 	{
-		this.item = item;
-
-		if (item == null || image == null)
+		placeholder = new ImageIcon(ImageUtil.resizeImage(ImgUtil.overlapImages(sprite, background, false), IMAGE_SIZE, IMAGE_SIZE));
+		if (getIcon() == null)
 		{
-			setIcon(new ImageIcon(placeholder));
-			setToolTipText(null);
+			setIcon(placeholder);
+		}
+	}
+
+	void setGameItem(final GameItem item, final ItemManager itemManager)
+	{
+		if (Objects.equals(this.item, item))
+		{
 			return;
 		}
-
-		setIcon(new ImageIcon(ImageUtil.resizeImage(ImgUtil.overlapImages(image, background, true), IMAGE_SIZE, IMAGE_SIZE)));
-		String name = item.getName();
-		if (item.getQty() > 1)
+		this.item = item;
+		setIcon(placeholder);
+		setToolTipText(item == null ? null : item.getDisplayName());
+		if (item != null)
 		{
-			name += " x " + QuantityFormatter.formatNumber(item.getQty());
+			final AsyncBufferedImage image = itemManager.getImage(item.getId(), item.getQty(), item.isStackable());
+			image.onLoaded(() -> SwingUtilities.invokeLater(() ->
+			{
+				if (this.item == item)
+				{
+					setIcon(new ImageIcon(ImageUtil.resizeImage(ImgUtil.overlapImages(image, background, true), IMAGE_SIZE, IMAGE_SIZE)));
+				}
+			}));
 		}
-		setToolTipText(name);
 	}
 }
