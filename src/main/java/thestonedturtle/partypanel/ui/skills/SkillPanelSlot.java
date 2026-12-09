@@ -75,7 +75,7 @@ public class SkillPanelSlot extends JPanel
 		}
 	}
 
-	SkillPanelSlot(final int boostedLevel, final int baseLevel)
+	SkillPanelSlot()
 	{
 		super();
 		setOpaque(false);
@@ -95,7 +95,6 @@ public class SkillPanelSlot extends JPanel
 		c.weightx = 1;
 		c.fill = GridBagConstraints.BOTH;
 
-		boostedLabel.setText(String.valueOf(boostedLevel));
 		boostedLabel.setVerticalAlignment(JLabel.CENTER);
 		boostedLabel.setHorizontalAlignment(JLabel.LEFT);
 		boostedLabel.setFont(FontManager.getRunescapeSmallFont());
@@ -108,7 +107,6 @@ public class SkillPanelSlot extends JPanel
 		baseLabel.setHorizontalAlignment(JLabel.RIGHT);
 		baseLabel.setFont(FontManager.getRunescapeSmallFont());
 		baseLabel.setForeground(Color.YELLOW);
-		updateBaseLevel(baseLevel); // Call so the correct right border is used
 
 		c.anchor = GridBagConstraints.SOUTHEAST;
 		c.gridy++;

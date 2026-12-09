@@ -183,12 +183,7 @@ class PartyPanel extends PluginPanel
 
 	void updatePartyMembersExpand(boolean expand)
 	{
-		for (PlayerPanel panel : playerPanelMap.values())
-		{
-			panel.setShowInfo(expand);
-			panel.getBanner().setExpandIcon(expand);
-			panel.updatePanel();
-		}
+		playerPanelMap.values().forEach(panel -> panel.setExpanded(expand));
 	}
 
 	public void updatePartyControls()

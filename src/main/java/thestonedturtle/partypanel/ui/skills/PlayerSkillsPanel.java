@@ -24,9 +24,13 @@
  */
 package thestonedturtle.partypanel.ui.skills;
 
-import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import lombok.Getter;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.util.EnumMap;
+import java.util.Map;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.SpriteManager;
@@ -34,142 +38,79 @@ import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.PluginPanel;
 import thestonedturtle.partypanel.data.PartyPlayer;
 
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-import static net.runelite.api.Skill.AGILITY;
-import static net.runelite.api.Skill.ATTACK;
-import static net.runelite.api.Skill.CONSTRUCTION;
-import static net.runelite.api.Skill.COOKING;
-import static net.runelite.api.Skill.CRAFTING;
-import static net.runelite.api.Skill.DEFENCE;
-import static net.runelite.api.Skill.FARMING;
-import static net.runelite.api.Skill.FIREMAKING;
-import static net.runelite.api.Skill.FISHING;
-import static net.runelite.api.Skill.FLETCHING;
-import static net.runelite.api.Skill.HERBLORE;
-import static net.runelite.api.Skill.HITPOINTS;
-import static net.runelite.api.Skill.HUNTER;
-import static net.runelite.api.Skill.MAGIC;
-import static net.runelite.api.Skill.MINING;
-import static net.runelite.api.Skill.PRAYER;
-import static net.runelite.api.Skill.RANGED;
-import static net.runelite.api.Skill.RUNECRAFT;
-import static net.runelite.api.Skill.SAILING;
-import static net.runelite.api.Skill.SLAYER;
-import static net.runelite.api.Skill.SMITHING;
-import static net.runelite.api.Skill.STRENGTH;
-import static net.runelite.api.Skill.THIEVING;
-import static net.runelite.api.Skill.WOODCUTTING;
-
-@Getter
 public class PlayerSkillsPanel extends JPanel
 {
-	/**
-	 * Skills ordered in the way they should be displayed in the panel.
-	 */
-	private static final List<Skill> SKILLS = ImmutableList.of(
-			ATTACK, HITPOINTS, MINING,
-			STRENGTH, AGILITY, SMITHING,
-			DEFENCE, HERBLORE, FISHING,
-			RANGED, THIEVING, COOKING,
-			PRAYER, CRAFTING, FIREMAKING,
-			MAGIC, FLETCHING, WOODCUTTING,
-			RUNECRAFT, SLAYER, FARMING,
-			CONSTRUCTION, HUNTER, SAILING
-	);
+	// Insertion order matches the in-game skill grid, row by row.
+	private static final Map<Skill, Integer> SKILL_SPRITES = ImmutableMap.<Skill, Integer>builder()
+		.put(Skill.ATTACK, SpriteID.Staticons.ATTACK)
+		.put(Skill.HITPOINTS, SpriteID.Staticons.HITPOINTS)
+		.put(Skill.MINING, SpriteID.Staticons.MINING)
+		.put(Skill.STRENGTH, SpriteID.Staticons.STRENGTH)
+		.put(Skill.AGILITY, SpriteID.Staticons.AGILITY)
+		.put(Skill.SMITHING, SpriteID.Staticons.SMITHING)
+		.put(Skill.DEFENCE, SpriteID.Staticons.DEFENCE)
+		.put(Skill.HERBLORE, SpriteID.Staticons.HERBLORE)
+		.put(Skill.FISHING, SpriteID.Staticons.FISHING)
+		.put(Skill.RANGED, SpriteID.Staticons.RANGED)
+		.put(Skill.THIEVING, SpriteID.Staticons.THIEVING)
+		.put(Skill.COOKING, SpriteID.Staticons.COOKING)
+		.put(Skill.PRAYER, SpriteID.Staticons.PRAYER)
+		.put(Skill.CRAFTING, SpriteID.Staticons.CRAFTING)
+		.put(Skill.FIREMAKING, SpriteID.Staticons.FIREMAKING)
+		.put(Skill.MAGIC, SpriteID.Staticons.MAGIC)
+		.put(Skill.FLETCHING, SpriteID.Staticons.FLETCHING)
+		.put(Skill.WOODCUTTING, SpriteID.Staticons.WOODCUTTING)
+		.put(Skill.RUNECRAFT, SpriteID.Staticons2.RUNECRAFT)
+		.put(Skill.SLAYER, SpriteID.Staticons2.SLAYER)
+		.put(Skill.FARMING, SpriteID.Staticons2.FARMING)
+		.put(Skill.CONSTRUCTION, SpriteID.Staticons2.CONSTRUCTION)
+		.put(Skill.HUNTER, SpriteID.Staticons2.HUNTER)
+		.put(Skill.SAILING, SpriteID.Staticons2.SAILING)
+		.build();
 
-	private static final ImmutableMap<Skill, Integer> SPRITE_MAP;
+	static final Dimension PANEL_SIZE = new Dimension(PluginPanel.PANEL_WIDTH - 14, 296);
 
-	static
-	{
-		final ImmutableMap.Builder<Skill, Integer> map = ImmutableMap.builder();
-		map.put(Skill.ATTACK, SpriteID.Staticons.ATTACK);
-		map.put(Skill.STRENGTH, SpriteID.Staticons.STRENGTH);
-		map.put(Skill.DEFENCE, SpriteID.Staticons.DEFENCE);
-		map.put(Skill.RANGED, SpriteID.Staticons.RANGED);
-		map.put(Skill.PRAYER, SpriteID.Staticons.PRAYER);
-		map.put(Skill.MAGIC, SpriteID.Staticons.MAGIC);
-		map.put(Skill.HITPOINTS, SpriteID.Staticons.HITPOINTS);
-		map.put(Skill.AGILITY, SpriteID.Staticons.AGILITY);
-		map.put(Skill.HERBLORE, SpriteID.Staticons.HERBLORE);
-		map.put(Skill.THIEVING, SpriteID.Staticons.THIEVING);
-		map.put(Skill.CRAFTING, SpriteID.Staticons.CRAFTING);
-		map.put(Skill.FLETCHING, SpriteID.Staticons.FLETCHING);
-		map.put(Skill.MINING, SpriteID.Staticons.MINING);
-		map.put(Skill.SMITHING, SpriteID.Staticons.SMITHING);
-		map.put(Skill.FISHING, SpriteID.Staticons.FISHING);
-		map.put(Skill.COOKING, SpriteID.Staticons.COOKING);
-		map.put(Skill.FIREMAKING, SpriteID.Staticons.FIREMAKING);
-		map.put(Skill.WOODCUTTING, SpriteID.Staticons.WOODCUTTING);
-		map.put(Skill.RUNECRAFT, SpriteID.Staticons2.RUNECRAFT);
-		map.put(Skill.SLAYER, SpriteID.Staticons2.SLAYER);
-		map.put(Skill.FARMING, SpriteID.Staticons2.FARMING);
-		map.put(Skill.CONSTRUCTION, SpriteID.Staticons2.CONSTRUCTION);
-		map.put(Skill.HUNTER, SpriteID.Staticons2.HUNTER);
-		map.put(Skill.SAILING, SpriteID.Staticons2.SAILING);
-		SPRITE_MAP = map.build();
-	}
-
-	protected static final Dimension PANEL_SIZE = new Dimension(PluginPanel.PANEL_WIDTH - 14, 296);
-
-	private final Map<Skill, SkillPanelSlot> panelMap = new HashMap<>();
+	private final PartyPlayer player;
+	private final Map<Skill, SkillPanelSlot> slots = new EnumMap<>(Skill.class);
 	private final TotalPanelSlot totalLevelPanel;
-
-	private final JPanel skillsPanel = new JPanel();
 
 	public PlayerSkillsPanel(final PartyPlayer player, final boolean displayVirtualLevels, final SpriteManager spriteManager)
 	{
-		super();
+		super(new DynamicGridLayout(2, 1));
+		this.player = player;
+		setMinimumSize(PANEL_SIZE);
+		setPreferredSize(PANEL_SIZE);
+		setBackground(new Color(62, 53, 41));
 
-		this.setMinimumSize(PANEL_SIZE);
-		this.setPreferredSize(PANEL_SIZE);
-		this.setBackground(new Color(62, 53, 41));
-
-		this.setLayout(new DynamicGridLayout(2, 1, 0, 0));
-
-		skillsPanel.setLayout(new DynamicGridLayout(8, 3, 2, 0));
-		skillsPanel.setBackground(new Color(62, 53, 41));
-		int totalLevel = 0;
-		for (final Skill s : SKILLS)
+		final JPanel grid = new JPanel(new DynamicGridLayout(8, 3, 2, 0));
+		grid.setBackground(getBackground());
+		SKILL_SPRITES.forEach((skill, spriteId) ->
 		{
-			int realLevel = player.getSkillRealLevel(s, displayVirtualLevels);
-			final SkillPanelSlot slot = new SkillPanelSlot(player.getSkillBoostedLevel(s), realLevel);
-			panelMap.put(s, slot);
-			skillsPanel.add(slot);
-			spriteManager.getSpriteAsync(SPRITE_MAP.get(s), 0, img -> SwingUtilities.invokeLater(() -> slot.initImages(img, spriteManager)));
-
-			updateSkill(player, s, displayVirtualLevels); // Call to ensure tooltip is correct
-
-			totalLevel += realLevel;
-		}
-		this.add(skillsPanel);
-
-
-		// Add 9 since hp starts at 10
-		totalLevel = player.getStats() == null ? (9 + Skill.values().length) : totalLevel;
-		totalLevelPanel = new TotalPanelSlot(totalLevel, spriteManager);
-		this.add(totalLevelPanel);
+			final SkillPanelSlot slot = new SkillPanelSlot();
+			slot.setToolTipText(skill.getName());
+			slots.put(skill, slot);
+			grid.add(slot);
+			spriteManager.getSpriteAsync(spriteId, 0, img -> SwingUtilities.invokeLater(() -> slot.initImages(img, spriteManager)));
+		});
+		add(grid);
+		totalLevelPanel = new TotalPanelSlot(spriteManager);
+		add(totalLevelPanel);
+		refresh(displayVirtualLevels);
 	}
 
-	public void updateSkill(final PartyPlayer player, final Skill s, final boolean displayVirtualLevels)
+	public void refresh(boolean displayVirtualLevels)
 	{
-		int boosted = s == Skill.HITPOINTS ? 10 : 1;
-		int baseLevel = s == Skill.HITPOINTS ? 10 : 1;
-		if (player.getStats() != null)
+		int total = 0;
+		for (Map.Entry<Skill, SkillPanelSlot> entry : slots.entrySet())
 		{
-			boosted = player.getSkillBoostedLevel(s);
-			baseLevel = player.getSkillRealLevel(s, displayVirtualLevels);
+			final Skill skill = entry.getKey();
+			final int startingLevel = skill == Skill.HITPOINTS ? 10 : 1;
+			final int base = player.getStats() == null ? startingLevel : player.getSkillRealLevel(skill, displayVirtualLevels);
+			final int boosted = player.getStats() == null ? startingLevel : player.getSkillBoostedLevel(skill);
+			entry.getValue().updateBaseLevel(base);
+			entry.getValue().updateBoostedLevel(boosted);
+			total += base;
 		}
-
-		final SkillPanelSlot panel = panelMap.get(s);
-		panel.updateBoostedLevel(boosted);
-		panel.updateBaseLevel(baseLevel);
-		panel.setToolTipText(s.getName());
+		totalLevelPanel.updateTotalLevel(total);
 	}
 }

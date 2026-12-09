@@ -29,12 +29,11 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.Map;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
-import lombok.Getter;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.SpriteID;
@@ -53,16 +52,15 @@ public class PlayerPrayerPanel extends JPanel
 
 	private static final int MAX_COLUMNS = 5;
 
-	@Getter
-	private final Map<Prayer, PrayerSlot> slotMap = new HashMap<>();
+	private final PartyPlayer player;
+	private final Map<Prayer, PrayerSlot> slots = new EnumMap<>(Prayer.class);
 	private final JLabel remainingLabel = new JLabel();
 	private final JPanel prayerContainer = new JPanel();
 
 	public PlayerPrayerPanel(final PartyPlayer player, final SpriteManager spriteManager)
 	{
-		super();
-
-		setLayout(new BorderLayout());
+		super(new BorderLayout());
+		this.player = player;
 
 		setBackground(BACKGROUND);
 		setPreferredSize(PANEL_SIZE);
@@ -71,31 +69,36 @@ public class PlayerPrayerPanel extends JPanel
 		prayerContainer.setPreferredSize(new Dimension(PANEL_SIZE.width, PANEL_SIZE.height - 25));
 		prayerContainer.setOpaque(false);
 
-		createPrayerSlots(player.getPrayers(), spriteManager);
+		for (PrayerSprites sprites : PrayerSprites.values())
+		{
+			slots.put(sprites.getPrayer(), new PrayerSlot(sprites, spriteManager));
+		}
 
 		add(prayerContainer, BorderLayout.NORTH);
 		add(createPrayerRemainingPanel(spriteManager), BorderLayout.SOUTH);
-		updatePrayerRemaining(player.getSkillBoostedLevel(Skill.PRAYER), player.getSkillRealLevel(Skill.PRAYER));
+		refresh();
 	}
 
-	private void createPrayerSlots(final Prayers prayers, final SpriteManager spriteManager)
+	public void refresh()
 	{
-		for (final PrayerSprites p : PrayerSprites.values())
+		final Prayers prayers = player.getPrayers();
+		boolean layoutChanged = prayerContainer.getComponentCount() == 0;
+		if (prayers != null)
 		{
-			final PrayerSlot slot = new PrayerSlot(p, spriteManager);
-
-			if (prayers != null)
+			for (Map.Entry<Prayer, PrayerSlot> entry : slots.entrySet())
 			{
-				final PrayerData data = prayers.getPrayerData().get(p.getPrayer());
-				if (data != null)
+				final PrayerData data = prayers.getPrayerData().get(entry.getKey());
+				if (data != null && entry.getValue().updatePrayerData(data))
 				{
-					slot.updatePrayerData(data);
+					layoutChanged = true;
 				}
 			}
-
-			slotMap.put(p.getPrayer(), slot);
 		}
-		updateSlots();
+		if (layoutChanged)
+		{
+			updateSlots();
+		}
+		remainingLabel.setText(player.getSkillBoostedLevel(Skill.PRAYER) + "/" + player.getSkillRealLevel(Skill.PRAYER));
 	}
 
 	private JPanel createPrayerRemainingPanel(final SpriteManager spriteManager)
@@ -132,12 +135,7 @@ public class PlayerPrayerPanel extends JPanel
 		return panel;
 	}
 
-	public void updatePrayerRemaining(final int remaining, final int maximum)
-	{
-		remainingLabel.setText(remaining + "/" + maximum);
-	}
-
-	public void updateSlots()
+	private void updateSlots()
 	{
 		prayerContainer.removeAll();
 
@@ -152,11 +150,10 @@ public class PlayerPrayerPanel extends JPanel
 
 		for (final PrayerSprites prayerSprites : PrayerSprites.values())
 		{
-			final PrayerSlot slot = slotMap.get(prayerSprites.getPrayer());
+			final PrayerSlot slot = slots.get(prayerSprites.getPrayer());
 			if (!slot.getData().isUnlocked())
 			{
 				continue;
-
 			}
 
 			if (c.gridx == MAX_COLUMNS)
@@ -168,5 +165,7 @@ public class PlayerPrayerPanel extends JPanel
 			prayerContainer.add(slot, c);
 			c.gridx++;
 		}
+		prayerContainer.revalidate();
+		prayerContainer.repaint();
 	}
 }
