@@ -1,9 +1,14 @@
 package thestonedturtle.partypanel;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.lang.reflect.Constructor;
+import java.util.Collections;
+import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
+import net.runelite.api.Client;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.game.SpriteManager;
+import net.runelite.client.party.PartyMember;
+import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
 import org.junit.Test;
 import thestonedturtle.partypanel.data.PartyPlayer;
 import static org.junit.Assert.assertEquals;
@@ -11,7 +16,7 @@ import static org.junit.Assert.assertEquals;
 public class PartyPanelSidebarTest
 {
 	@Test
-	public void sidebarRebuildDrawsOnlyOtherMembers() throws Exception
+	public void leavingMemberDoesNotRevealTheLocalCard() throws Exception
 	{
 		PartyPanelConfig config = new PartyPanelConfig()
 		{
@@ -46,35 +51,47 @@ public class PartyPanelSidebarTest
 				return config;
 			}
 		};
-		plugin.getPartyMembers().put(1L, namedPlayer("Local"));
-		plugin.getPartyMembers().put(2L, namedPlayer("Zed"));
-		plugin.getPartyMembers().put(3L, namedPlayer("Alice"));
+		plugin.spriteManager = deferredSprites();
+		PartyPlayer local = player(1L);
+		PartyPlayer leaving = player(2L);
+		PartyPlayer remaining = player(3L);
 
 		SwingUtilities.invokeAndWait(() ->
 		{
-			List<String> drawn = new ArrayList<>();
-			PartyPanel panel = new PartyPanel(plugin)
-			{
-				@Override
-				void drawPlayerPanel(PartyPlayer player)
-				{
-					drawn.add(player.getUsername());
-				}
-			};
+			PartyPanel panel = new PartyPanel(plugin);
+			plugin.getPartyMembers().put(2L, leaving);
+			plugin.getPartyMembers().put(3L, remaining);
 			panel.renderSidebar();
-			assertEquals(Arrays.asList("Alice", "Zed"), drawn);
+			assertEquals(2, panel.getPlayerPanelMap().size());
+
+			// Ordinary local updates populate the model without adding a card.
+			plugin.getPartyMembers().put(1L, local);
+			plugin.getPartyMembers().remove(2L);
+			panel.removePartyPlayer(leaving);
+			assertEquals(Collections.singleton(3L), panel.getPlayerPanelMap().keySet());
 		});
 	}
 
-	private static PartyPlayer namedPlayer(String name)
+	private static PartyPlayer player(long id) throws Exception
 	{
-		return new PartyPlayer()
+		Constructor<PartyMember> constructor = PartyMember.class.getDeclaredConstructor(long.class);
+		constructor.setAccessible(true);
+		return new PartyPlayer(constructor.newInstance(id), null);
+	}
+
+	private static SpriteManager deferredSprites() throws Exception
+	{
+		// Card membership is visible before RuneLite's game-thread sprite requests complete.
+		ClientThread clientThread = new ClientThread()
 		{
 			@Override
-			public String getUsername()
+			public void invoke(BooleanSupplier request)
 			{
-				return name;
 			}
 		};
+		Constructor<SpriteManager> constructor = SpriteManager.class.getDeclaredConstructor(
+			Client.class, ClientThread.class, InfoBoxManager.class);
+		constructor.setAccessible(true);
+		return constructor.newInstance(null, clientThread, null);
 	}
 }
