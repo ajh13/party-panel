@@ -470,27 +470,10 @@ public class PartyPanelPlugin extends Plugin
 
 			final PartyPlayer player = partyMembers.computeIfAbsent(event.getMemberId(), id -> new PartyPlayer());
 			player.updateMemberInfo(member, itemManager, event);
-			handlePlayerDataUpdate(event.getMemberId());
-		});
-	}
-
-	private void handlePlayerDataUpdate(long memberId)
-	{
-		if (isLocalPlayer(memberId))
-		{
-			return;
-		}
-
-		final PartyPlayer player = partyMembers.get(memberId);
-		if (player == null)
-		{
-			log.info("UNKNOWN MEMBER UPDATE: {}", memberId);
-			return;
-		}
-
-		SwingUtilities.invokeLater(() ->
-		{
-			panel.drawPlayerPanel(player);
+			if (!isLocalPlayer(event.getMemberId()))
+			{
+				SwingUtilities.invokeLater(() -> panel.getOrCreatePlayerPanel(player).update(event));
+			}
 		});
 	}
 
@@ -553,10 +536,7 @@ public class PartyPanelPlugin extends Plugin
 		{
 			e.process(player, itemManager);
 
-			SwingUtilities.invokeLater(() ->
-			{
-				panel.drawPlayerPanel(player, e.hasBreakingBannerChange());
-			});
+			SwingUtilities.invokeLater(() -> panel.getOrCreatePlayerPanel(player).update(e));
 		});
 	}
 
@@ -575,7 +555,7 @@ public class PartyPanelPlugin extends Plugin
 			final PlayerPanel p = panel.getPlayerPanelMap().get(e.getMemberId());
 			if (p != null)
 			{
-				p.getBanner().refreshStats();
+				p.getBanner().updateAvatar();
 			}
 		});
 	}
