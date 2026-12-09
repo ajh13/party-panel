@@ -43,7 +43,6 @@ import thestonedturtle.partypanel.data.PrayerData;
 import thestonedturtle.partypanel.data.Prayers;
 import thestonedturtle.partypanel.data.events.PartyBatchedChange;
 import thestonedturtle.partypanel.data.events.PartyMiscChange;
-import thestonedturtle.partypanel.ui.PlayerPanel;
 import thestonedturtle.partypanel.ui.prayer.PrayerSprites;
 
 import javax.inject.Inject;
@@ -192,7 +191,7 @@ public class PartyPanelPlugin extends Plugin
 		partyDataService.unsubscribe(this, PartyDataType.values());
 		partyDataService.unsubscribe(this, Skill.values());
 		currentChange = new PartyBatchedChange();
-		panel.getPlayerPanelMap().clear();
+		panel.clearSidebar();
 		lastLogout = null;
 		overlayManager.remove(partyReminderOverlay);
 	}
@@ -301,10 +300,9 @@ public class PartyPanelPlugin extends Plugin
 	@Subscribe
 	public void onUserPart(final UserPart event)
 	{
-		final PartyPlayer removed = partyMembers.remove(event.getMemberId());
-		if (removed != null)
+		if (partyMembers.remove(event.getMemberId()) != null)
 		{
-			SwingUtilities.invokeLater(() -> panel.removePartyPlayer(removed));
+			SwingUtilities.invokeLater(() -> panel.removePartyPlayer(event.getMemberId()));
 		}
 
 		if (addedButton && (!isInParty() || partyService.getMembers().isEmpty()) && !config.alwaysShowIcon())
@@ -365,7 +363,6 @@ public class PartyPanelPlugin extends Plugin
 				addedButton = false;
 			}
 
-			panel.getPlayerPanelMap().clear();
 			return;
 		}
 		else if (!addedButton)
@@ -456,41 +453,21 @@ public class PartyPanelPlugin extends Plugin
 	@Subscribe
 	public void onPartyData(final PartyData event)
 	{
-		// PartyDataService tracks data for the local player (since it transmits it for us anyway)
-		// In theory we could ignore these updates, but I am keeping this data locally for backwards compatibility reasons
-		// Mainly this allows us to view ourselves in the side panel by setting isLocalPlayer to always return false
-		// Which means we can test the plugin by viewing our own player without needing to multi-log
-		final PartyPlayer partyPlayer = partyMembers.computeIfAbsent(
-				event.getMemberId(), k -> new PartyPlayer());
-
-		final PartyMember newData = partyService.getMemberById(event.getMemberId());
-
-
+		// Keep the local snapshot for self-view testing, even when its card is hidden.
 		clientThread.invoke(() ->
 		{
-			final boolean breakingChange = partyPlayer.updateMemberInfo(newData, itemManager);
+			final PartyMember member = partyService.getMemberById(event.getMemberId());
+			if (member == null)
+			{
+				return;
+			}
 
-			handlePlayerDataUpdate(event.getMemberId(), breakingChange);
-		});
-	}
-
-	private void handlePlayerDataUpdate(long memberId, boolean breakingBannerChange)
-	{
-		if (isLocalPlayer(memberId))
-		{
-			return;
-		}
-
-		final PartyPlayer player = partyMembers.get(memberId);
-		if (player == null)
-		{
-			log.info("UNKNOWN MEMBER UPDATE: {}", memberId);
-			return;
-		}
-
-		SwingUtilities.invokeLater(() ->
-		{
-			panel.drawPlayerPanel(player, breakingBannerChange);
+			final PartyPlayer player = partyMembers.computeIfAbsent(event.getMemberId(), id -> new PartyPlayer());
+			player.updateMemberInfo(member, itemManager, event);
+			if (!isLocalPlayer(event.getMemberId()))
+			{
+				SwingUtilities.invokeLater(() -> panel.getOrCreatePlayerPanel(player).update(event));
+			}
 		});
 	}
 
@@ -538,46 +515,29 @@ public class PartyPanelPlugin extends Plugin
 			return;
 		}
 
-		// create new PartyPlayer for this member if they don't already exist
-		final PartyPlayer player = partyMembers.computeIfAbsent(
-				e.getMemberId(),
-				k -> new PartyPlayer(partyService.getMemberById(e.getMemberId()), itemManager));
-
-		// Create placeholder prayer object
-		if (player.getPrayers() == null && (e.getAp() != null || e.getUp() != null))
-		{
-			player.setPrayers(new Prayers());
-		}
-
 		clientThread.invoke(() ->
 		{
-			e.process(player, itemManager);
-
-			SwingUtilities.invokeLater(() ->
+			final PartyMember member = partyService.getMemberById(e.getMemberId());
+			if (member == null)
 			{
-				panel.drawPlayerPanel(player, e.hasBreakingBannerChange());
-			});
+				return;
+			}
+			final PartyPlayer player = partyMembers.computeIfAbsent(e.getMemberId(), id -> new PartyPlayer(member, itemManager));
+			e.process(player);
+
+			SwingUtilities.invokeLater(() -> panel.getOrCreatePlayerPanel(player).update(e));
 		});
 	}
 
 	@Subscribe
 	public void onPartyMemberAvatar(PartyMemberAvatar e)
 	{
-		if (isLocalPlayer(e.getMemberId()) || partyMembers.get(e.getMemberId()) == null)
+		if (isLocalPlayer(e.getMemberId()))
 		{
 			return;
 		}
 
-		final PartyPlayer player = partyMembers.get(e.getMemberId());
-		player.setMember(partyService.getMemberById(e.getMemberId()));
-		SwingUtilities.invokeLater(() ->
-		{
-			final PlayerPanel p = panel.getPlayerPanelMap().get(e.getMemberId());
-			if (p != null)
-			{
-				p.getBanner().refreshStats();
-			}
-		});
+		SwingUtilities.invokeLater(() -> panel.updateAvatar(e.getMemberId()));
 	}
 
 	public void changeParty(String passphrase)

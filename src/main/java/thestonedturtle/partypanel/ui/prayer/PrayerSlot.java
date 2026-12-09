@@ -33,6 +33,7 @@ import thestonedturtle.partypanel.data.PrayerData;
 
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 
@@ -53,18 +54,22 @@ public class PrayerSlot extends JLabel
 	{
 		data = new PrayerData(sprites.getPrayer(), false, false, isUnlockedByDefault(sprites.getPrayer()));
 
-		spriteManager.getSpriteAsync(sprites.getUnavailable(), 0, img -> unavailableImage = img);
-		spriteManager.getSpriteAsync(sprites.getAvailable(), 0, img ->
+		spriteManager.getSpriteAsync(sprites.getUnavailable(), 0, img -> SwingUtilities.invokeLater(() ->
+		{
+			unavailableImage = img;
+			refreshIcon();
+		}));
+		spriteManager.getSpriteAsync(sprites.getAvailable(), 0, img -> SwingUtilities.invokeLater(() ->
 		{
 			availableImage = img;
 			updateActivatedImage();
-		});
+		}));
 
-		spriteManager.getSpriteAsync(SpriteID.ACTIVATED_PRAYER_BACKGROUND, 0, img ->
+		spriteManager.getSpriteAsync(SpriteID.ACTIVATED_PRAYER_BACKGROUND, 0, img -> SwingUtilities.invokeLater(() ->
 		{
 			activatedImage = img;
 			updateActivatedImage();
-		});
+		}));
 
 		setToolTipText(Text.titleCase(sprites.getPrayer()));
 		setVerticalAlignment(JLabel.CENTER);
@@ -72,8 +77,6 @@ public class PrayerSlot extends JLabel
 		setPreferredSize(SIZE);
 		setMaximumSize(SIZE);
 		setMinimumSize(SIZE);
-
-		updatePrayerData(data);
 	}
 
 	private void updateActivatedImage()
@@ -81,33 +84,33 @@ public class PrayerSlot extends JLabel
 		if (availableImage != null && activatedImage != null)
 		{
 			activatedImage = ImgUtil.overlapImages(availableImage, activatedImage, false);
-			updatePrayerData(data);
 		}
+		refreshIcon();
 	}
 
-	public void updatePrayerData(final PrayerData updatedData)
+	// Returns whether the slot's visibility changed.
+	boolean updatePrayerData(final PrayerData updatedData)
 	{
-		if (!data.getPrayer().equals(updatedData.getPrayer()))
+		if (data.equals(updatedData))
 		{
-			return;
+			return false;
 		}
 
-		// Keep a copy since this object is updated elsewhere. We want to be able to compare updated state to render state
-		// So the copy will ensure we can check for changes
+		final boolean unlockChanged = data.isUnlocked() != updatedData.isUnlocked();
+		// The model mutates its copy in place.
 		data = updatedData.copy();
+		refreshIcon();
+		return unlockChanged;
+	}
 
+	private void refreshIcon()
+	{
 		BufferedImage icon = data.isAvailable() ? availableImage : unavailableImage;
 		if (data.isEnabled())
 		{
 			icon = activatedImage;
 		}
 
-		if (icon != null)
-		{
-			setIcon(new ImageIcon(icon));
-		}
-
-		revalidate();
-		repaint();
+		setIcon(icon == null ? null : new ImageIcon(icon));
 	}
 }

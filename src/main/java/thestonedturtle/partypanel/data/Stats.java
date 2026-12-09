@@ -92,17 +92,14 @@ public class Stats
 		return combatLevel;
 	}
 
-	public void handleMemberUpdate(final PartyMember member)
+	void updateBaseLevels(final PartyMember member)
 	{
-		for (final Skill s : Skill.values())
-		{
-			baseLevels.put(s, member.getStatBase(s));
-			boostedLevels.put(s, member.getStatBoost(s));
-		}
-
+		baseLevels.replaceAll((skill, level) -> member.getStatBase(skill));
 		recalculateCombatLevel();
+	}
 
-		specialPercent = member.getSpecEnergy();
-		runEnergy = member.getRunEnergy();
+	void updateBoostedLevels(final PartyMember member)
+	{
+		boostedLevels.replaceAll((skill, level) -> member.getStatBoost(skill));
 	}
 }
