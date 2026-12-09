@@ -140,7 +140,7 @@ class PartyPanel extends PluginPanel
 
 		for (final PartyPlayer player : players)
 		{
-			drawPlayerPanel(player);
+			getOrCreatePlayerPanel(player);
 		}
 
 		if (getComponentCount() == 0)
@@ -152,26 +152,20 @@ class PartyPanel extends PluginPanel
 		basePanel.repaint();
 	}
 
-	void drawPlayerPanel(PartyPlayer player)
-	{
-		drawPlayerPanel(player, false);
-	}
-
-	void drawPlayerPanel(PartyPlayer player, boolean hasBreakingBannerChange)
+	PlayerPanel getOrCreatePlayerPanel(PartyPlayer player)
 	{
 		PlayerPanel panel = playerPanelMap.get(player.getMember().getMemberId());
 		if (panel != null)
 		{
-			panel.updatePlayerData(player, true);
-			return;
+			return panel;
 		}
 
 		panel = new PlayerPanel(player, plugin.getConfig(), plugin.spriteManager, plugin.itemManager);
 		playerPanelMap.put(player.getMember().getMemberId(), panel);
-		panel.updatePlayerData(player, hasBreakingBannerChange);
 		basePanel.add(panel);
 		basePanel.revalidate();
 		basePanel.repaint();
+		return panel;
 	}
 
 	void removePartyPlayer(final PartyPlayer player)
